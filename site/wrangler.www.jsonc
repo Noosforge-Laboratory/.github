@@ -1,12 +1,13 @@
-// https://www.noosforge.workers.dev (account id comes from CLOUDFLARE_ACCOUNT_ID until it is pinned here)
+// https://www.noosforge.workers.dev. account_id pins the Noosforge account; keep it.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "www",
+  "account_id": "fdc4dae48f530782166a7ae85b12a803",
   "main": "worker/www.tsx",
   "compatibility_date": "2026-08-01",
   "workers_dev": true,
   "assets": { "directory": "public" },
   "observability": { "enabled": true },
   "vars": { "PUBLIC_URL": "https://www.noosforge.workers.dev", "GITHUB_ORG": "Noosforge-Laboratory" },
-  "d1_databases": [{ "binding": "DB", "database_name": "noosforge", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }]
+  "d1_databases": [{ "binding": "DB", "database_name": "noosforge", "database_id": "7d95b163-f18c-4b44-8fbe-b54a2748ee84", "migrations_dir": "migrations" }]
 }
