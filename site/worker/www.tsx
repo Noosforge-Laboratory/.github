@@ -19,6 +19,18 @@ const T = {
     projDesc: 'Những dự án thật mà chúng tôi đang làm.', postDesc: 'Điều chúng tôi học được khi làm dự án.', memDesc: 'Những người đang làm nên Noosforge.', guide: 'Đọc hướng dẫn đóng góp', mail: 'Hoặc viết cho chúng tôi:',
     lab: 'Phòng thí nghiệm mở',
     pillars: [['Làm dự án thật', 'Không phải bài tập mô phỏng — phần mềm chạy được, người khác dùng được.'], ['Học bằng cách làm', 'Người mới và người có kinh nghiệm cùng xây trên một dự án.'], ['Mở và công khai', 'Mã nguồn, cách làm và điều học được đều công khai trên GitHub.']],
+    about: 'Giới thiệu',
+    aboutLede: 'Một phòng thí nghiệm mở, nơi người trẻ học nghề bằng cách làm nghề.',
+    aboutBody: [
+      ['Noosforge là gì', 'Noosforge Laboratory là một tập thể mở gồm những người trẻ cùng xây phần mềm thật — công cụ, dịch vụ và nghiên cứu — rồi chia sẻ công khai cả mã nguồn lẫn điều học được. Không phải một lớp học, cũng không phải vườn ươm: đây là một xưởng nơi bạn học nghề bằng cách làm nghề.'],
+      ['Vì sao chúng tôi tồn tại', 'Người trẻ học nhanh nhất khi được làm việc thật, có người đi cùng, và tạo ra thứ người khác thật sự dùng. Chúng tôi dựng nên chỗ để điều đó xảy ra: những dự án đủ lớn để đáng làm, đủ mở để ai cũng bắt đầu được.'],
+      ['Dành cho ai', 'Sinh viên, lập trình viên mới, và bất kỳ ai muốn học bằng cách xây — dù bạn ở đâu. Chỉ cần tò mò, kiên trì, và sẵn sàng làm việc công khai.'],
+      ['Chúng tôi ở đâu', 'Noosforge khởi nguồn từ Việt Nam và làm việc hoàn toàn công khai trên GitHub. Mã nguồn, thảo luận và tiến độ đều mở, nên cộng tác viên từ bất cứ đâu cũng tham gia được. Chúng tôi làm việc bằng cả tiếng Anh và tiếng Việt.'],
+    ],
+    howH: 'Cách chúng tôi làm việc',
+    howSteps: [['Chọn một dự án', 'Tìm một dự án bạn thấy cuốn hút và bắt tay vào một việc nhỏ.'], ['Xây cùng nhau', 'Làm chung với người mới và người có kinh nghiệm, góp ý qua lại công khai.'], ['Đưa ra thật', 'Hoàn thiện đến mức người khác dùng được, không dừng ở bản demo.'], ['Chia sẻ điều học được', 'Viết lại cách làm và bài học để người sau đi nhanh hơn.']],
+    valuesH: 'Giá trị của chúng tôi',
+    valuesList: [['Làm thứ thật', 'Ưu tiên phần mềm chạy được hơn là slide và lời hứa.'], ['Học công khai', 'Sai ở nơi ai cũng thấy, và sửa cũng ở đó.'], ['Giúp nhau đi lên', 'Người biết trước chỉ lại người tới sau.'], ['Làm xong rồi kể lại', 'Đưa sản phẩm ra, rồi chia sẻ cách mình làm.']],
   },
   en: {
     home: 'Home', projects: 'Projects', posts: 'Posts', members: 'Members', join: 'Join', skip: 'Skip to content', theme: 'Switch between light and dark',
@@ -29,6 +41,18 @@ const T = {
     projDesc: 'The real projects we are working on.', postDesc: 'What we learn while building.', memDesc: 'The people who make Noosforge.', guide: 'Read the contributing guide', mail: 'Or write to us:',
     lab: 'An open lab',
     pillars: [['Build real projects', 'Not simulated exercises — software that runs and that people use.'], ['Learn by building', 'Newcomers and experienced builders work on the same project.'], ['Open and public', 'Code, process and lessons all live in the open on GitHub.']],
+    about: 'About',
+    aboutLede: 'An open lab where young people learn the craft by practising it.',
+    aboutBody: [
+      ['What Noosforge is', 'Noosforge Laboratory is an open collective of young people building real software — tools, services and research — and sharing both the code and the lessons in public. It is not a class and not an incubator: it is a workshop where you learn the craft by practising it.'],
+      ['Why we exist', 'Young people learn fastest when the work is real, someone builds alongside them, and the result is something others actually use. We create the place for that to happen: projects big enough to be worth doing, open enough for anyone to start.'],
+      ['Who it is for', 'Students, new developers, and anyone who wants to learn by building — wherever you are in the world. All it takes is curiosity, persistence, and a willingness to work in the open.'],
+      ['Where we are', 'Noosforge started in Vietnam and works fully in the open on GitHub. The code, the discussion and the progress are all public, so collaborators from anywhere can take part. We work in both English and Vietnamese.'],
+    ],
+    howH: 'How we work',
+    howSteps: [['Pick a project', 'Find one that pulls you in and take on a small first task.'], ['Build it together', 'Work with newcomers and experienced builders, reviewing in the open.'], ['Ship it for real', 'Finish to the point where people can use it, not just a demo.'], ['Share what you learned', 'Write down how you did it so the next person moves faster.']],
+    valuesH: 'What we value',
+    valuesList: [['Build real things', 'Working software over slides and promises.'], ['Learn in the open', 'Make mistakes where others can see them, and fix them there too.'], ['Help each other up', 'Those who know pass it on to those arriving.'], ['Ship, then tell the story', 'Put the work out, then share how it was made.']],
   },
 } as const;
 const other = (l: Lang): Lang => (l === 'vi' ? 'en' : 'vi');
@@ -52,7 +76,7 @@ const Stroke = ({ cls }: { cls: string }) => <svg class={cls} viewBox="0 0 600 2
 type PageProps = { l: Lang; path: string; title?: string; desc: string; image?: string; article?: boolean; wide?: boolean; children?: Child };
 function Page(c: Context<E>, { l, path, title, desc, image, article, children }: PageProps) {
   const t = T[l], base = c.env.PUBLIC_URL, full = title ? `${title} · Noosforge` : 'Noosforge Laboratory';
-  const nav = [['/projects', t.projects], ['/posts', t.posts], ['/members', t.members], ['/join', t.join]] as const;
+  const nav = [['/about', t.about], ['/projects', t.projects], ['/posts', t.posts], ['/members', t.members], ['/join', t.join]] as const;
   const img = new URL(image || '/img/og.jpg', base).href;
   return c.html(<>{raw('<!doctype html>')}<html lang={l}>
     <head>
@@ -90,15 +114,11 @@ const PostRow = ({ p, l }: { p: Post; l: Lang }) => <li><time datetime={p.publis
 const projects = async (c: Context<E>) => (await c.env.DB.prepare('SELECT * FROM projects WHERE visible=1 ORDER BY position, name').all<Project>()).results;
 const posts = async (c: Context<E>, n: number) => (await c.env.DB.prepare(`SELECT p.*, u.name AS author FROM posts p JOIN users u ON u.id=p.author_id WHERE ${PUBLISHED} ORDER BY p.published_at DESC LIMIT ?`).bind(n).all<Post>()).results;
 
-app.get('/', (c) => {
-  c.header('Vary', 'Accept-Language'); c.header('Cache-Control', 'private, max-age=0');
-  const want = (c.req.header('Accept-Language') ?? 'vi').toLowerCase(), vi = want.indexOf('vi'), en = want.indexOf('en');
-  return c.redirect(en >= 0 && (vi < 0 || en < vi) ? '/en' : '/vi');
-});
+app.get('/', (c) => c.redirect('/en'));
 app.get('/media/:id', serveMedia);
 app.get('/robots.txt', (c) => c.text(`User-agent: *\nAllow: /\nSitemap: ${c.env.PUBLIC_URL}/sitemap.xml\n`));
 app.get('/sitemap.xml', async (c) => {
-  const ps = await posts(c, 1000), paths = ['', '/projects', '/posts', '/members', '/join', ...ps.map((p) => `/posts/${p.slug}`)];
+  const ps = await posts(c, 1000), paths = ['', '/about', '/projects', '/posts', '/members', '/join', ...ps.map((p) => `/posts/${p.slug}`)];
   return c.body(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.flatMap((p) => ['vi', 'en'].map((l) => `<url><loc>${c.env.PUBLIC_URL}/${l}${p}</loc></url>`)).join('')}</urlset>`, 200, { 'Content-Type': 'application/xml; charset=utf-8' });
 });
 
@@ -118,6 +138,15 @@ site.get('/', async (c) => {
   </> });
 });
 const Head = ({ h, p }: { h: string; p: string }) => <div class="head"><div class="wrap"><h1>{h}</h1><p>{p}</p></div></div>;
+site.get('/about', (c) => {
+  const l = lang(c), t = T[l];
+  return Page(c, { l, path: '/about', title: t.about, desc: t.aboutLede, children: <>
+    <Head h={t.about} p={t.aboutLede} />
+    <section class="wrap"><div class="blocks">{t.aboutBody.map(([h, p]) => <div><h2>{h}</h2><p>{p}</p></div>)}</div></section>
+    <section class="wrap"><h2>{t.howH}</h2><ol class="steps">{t.howSteps.map(([h, p]) => <li><h3>{h}</h3><p>{p}</p></li>)}</ol></section>
+    <section class="wrap"><h2>{t.valuesH}</h2><ul class="pillars">{t.valuesList.map(([h, p]) => <li><h3>{h}</h3><p>{p}</p></li>)}</ul></section>
+  </> });
+});
 site.get('/projects', async (c) => { const l = lang(c), t = T[l], pr = await projects(c); return Page(c, { l, path: '/projects', title: t.projects, desc: t.projDesc, children: <><Head h={t.projects} p={t.projDesc} /><section class="wrap"><div class="projects">{pr.map((p, i) => <ProjectItem p={p} l={l} lead={i === 0} />)}</div></section></> }); });
 site.get('/posts', async (c) => { const l = lang(c), t = T[l], po = await posts(c, 200); return Page(c, { l, path: '/posts', title: t.posts, desc: t.postDesc, children: <><Head h={t.posts} p={t.postDesc} /><section class="wrap">{po.length ? <ol class="posts">{po.map((p) => <PostRow p={p} l={l} />)}</ol> : <p class="empty">{t.noPosts}</p>}</section></> }); });
 site.get('/posts/:slug', async (c) => {

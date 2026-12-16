@@ -131,9 +131,10 @@ describe('GitHub sign-in', () => {
 
 describe('public pages', () => {
   it('render in both languages with strict headers', async () => {
-    for (const p of ['', '/projects', '/posts', '/members', '/join']) for (const l of ['vi', 'en']) { const r = await page(`/${l}${p}`); expect(r.status, l + p).toBe(200); expect(await r.text()).toContain(`<html lang="${l}"`); expect(r.headers.get('content-security-policy')).toContain("script-src 'self'"); }
+    for (const p of ['', '/about', '/projects', '/posts', '/members', '/join']) for (const l of ['vi', 'en']) { const r = await page(`/${l}${p}`); expect(r.status, l + p).toBe(200); expect(await r.text()).toContain(`<html lang="${l}"`); expect(r.headers.get('content-security-policy')).toContain("script-src 'self'"); }
+    expect(await (await page('/en/about')).text()).toContain('What Noosforge is');
     expect((await page('/vi/khong-co')).status).toBe(404);
-    expect((await page('/', { 'Accept-Language': 'en-US,en;q=0.9' })).headers.get('location')).toBe('/en'); expect((await page('/')).headers.get('location')).toBe('/vi');
+    expect((await page('/', { 'Accept-Language': 'vi' })).headers.get('location')).toBe('/en'); expect((await page('/')).headers.get('location')).toBe('/en');
   });
   it('escapes stored text', async () => {
     const id = await make(as('boss'), { title_vi: '<script>x</script>', excerpt_vi: '"><img src=x>' });
