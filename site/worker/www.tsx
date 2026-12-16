@@ -31,6 +31,7 @@ const T = {
     howSteps: [['Chọn một dự án', 'Tìm một dự án bạn thấy cuốn hút và bắt tay vào một việc nhỏ.'], ['Xây cùng nhau', 'Làm chung với người mới và người có kinh nghiệm, góp ý qua lại công khai.'], ['Đưa ra thật', 'Hoàn thiện đến mức người khác dùng được, không dừng ở bản demo.'], ['Chia sẻ điều học được', 'Viết lại cách làm và bài học để người sau đi nhanh hơn.']],
     valuesH: 'Giá trị của chúng tôi',
     valuesList: [['Làm thứ thật', 'Ưu tiên phần mềm chạy được hơn là slide và lời hứa.'], ['Học công khai', 'Sai ở nơi ai cũng thấy, và sửa cũng ở đó.'], ['Giúp nhau đi lên', 'Người biết trước chỉ lại người tới sau.'], ['Làm xong rồi kể lại', 'Đưa sản phẩm ra, rồi chia sẻ cách mình làm.']],
+    contact: 'Liên hệ', apply: 'Đăng ký tham gia', based: 'Đặt tại',
   },
   en: {
     home: 'Home', projects: 'Projects', posts: 'Posts', members: 'Members', join: 'Join', skip: 'Skip to content', theme: 'Switch between light and dark',
@@ -53,6 +54,7 @@ const T = {
     howSteps: [['Pick a project', 'Find one that pulls you in and take on a small first task.'], ['Build it together', 'Work with newcomers and experienced builders, reviewing in the open.'], ['Ship it for real', 'Finish to the point where people can use it, not just a demo.'], ['Share what you learned', 'Write down how you did it so the next person moves faster.']],
     valuesH: 'What we value',
     valuesList: [['Build real things', 'Working software over slides and promises.'], ['Learn in the open', 'Make mistakes where others can see them, and fix them there too.'], ['Help each other up', 'Those who know pass it on to those arriving.'], ['Ship, then tell the story', 'Put the work out, then share how it was made.']],
+    contact: 'Contact', apply: 'Apply to join', based: 'Based in',
   },
 } as const;
 const other = (l: Lang): Lang => (l === 'vi' ? 'en' : 'vi');
@@ -166,10 +168,20 @@ site.get('/members', async (c) => {
 });
 site.get('/join', async (c) => {
   const l = lang(c), t = T[l], s = await settings(c.env.DB), org = `https://github.com/${c.env.GITHUB_ORG}`;
-  return Page(c, { l, path: '/join', title: t.join, desc: pick(s, 'join', l), children: <><Head h={t.joinUs} p={pick(s, 'join', l)} /><section class="wrap">
-    <ol class="steps">{t.steps.map(([h, p]) => <li><h2>{h}</h2><p>{p}</p></li>)}</ol>
-    <p class="actions"><a class="button" href={org}>{t.github}</a><a href={`${org}/.github/blob/main/CONTRIBUTING${l === 'vi' ? '.vi' : ''}.md`}>{t.guide}</a></p>
-    {s.email && <p>{t.mail} <a href={`mailto:${s.email}`}>{s.email}</a></p>}</section></> });
+  const guideUrl = `${org}/.github/blob/main/CONTRIBUTING${l === 'vi' ? '.vi' : ''}.md`, loc = pick(s, 'location', l);
+  return Page(c, { l, path: '/join', title: t.join, desc: pick(s, 'join', l), children: <><Head h={t.joinUs} p={pick(s, 'join', l)} />
+    <section class="wrap">
+      <ol class="steps">{t.steps.map(([h, p]) => <li><h2>{h}</h2><p>{p}</p></li>)}</ol>
+      <p class="actions">{s.form_url ? <><a class="button" href={s.form_url}>{t.apply}</a><a href={org}>{t.github}</a></> : <a class="button" href={org}>{t.github}</a>}<a href={guideUrl}>{t.guide}</a></p>
+    </section>
+    <section class="wrap"><h2>{t.contact}</h2>
+      <ul class="contact">
+        {s.email && <li><a href={`mailto:${s.email}`}>{s.email}</a></li>}
+        <li><a href={org}>{t.github}</a></li>
+        {s.facebook_url && <li><a href={s.facebook_url}>Facebook</a></li>}
+      </ul>
+      {loc && <p class="based">{t.based} {loc}</p>}
+    </section></> });
 });
 const x = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 site.get('/rss.xml', async (c) => {

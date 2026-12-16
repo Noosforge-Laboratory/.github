@@ -78,6 +78,7 @@ section > h2 { font-size: clamp(1.7rem, 3.4vw, 2.3rem); margin-bottom: 1.75rem; 
 .lead h3 { font-size: 2rem; margin-top: 0; }
 .links { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-top: .6rem; } .links a { font-weight: 600; padding-block: .3rem; }
 .more { margin-top: 2rem; font-weight: 600; } .empty { color: var(--soft); }
+.contact { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .5rem 2rem; } .contact a { font-weight: 600; } .based { color: var(--soft); margin-top: 1rem; }
 .posts { list-style: none; padding: 0; } .posts li { display: grid; grid-template-columns: 11rem minmax(0, 1fr); gap: .25rem 2rem; padding-block: 1.5rem; border-top: 1px solid var(--edge); }
 .posts time { color: var(--soft); padding-top: .2rem; } .posts h3 { font-size: 1.35rem; } .posts h3 a { color: inherit; text-decoration-color: var(--edge); } .posts p { color: var(--soft); max-width: 42rem; }
 .people { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: 2.5rem; }

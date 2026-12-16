@@ -138,10 +138,10 @@ app.delete('/api/projects/:id', async (c) => {
   return c.json({ ok: true });
 });
 
-const KEYS = ['motto_vi', 'motto_en', 'intro_vi', 'intro_en', 'join_vi', 'join_en', 'email'] as const;
+const KEYS = ['motto_vi', 'motto_en', 'intro_vi', 'intro_en', 'join_vi', 'join_en', 'email', 'form_url', 'facebook_url', 'location_vi', 'location_en'] as const;
 app.get('/api/settings', async (c) => c.json(Object.fromEntries((await c.env.DB.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()).results.map((r) => [r.key, r.value]))));
 app.put('/api/settings', async (c) => {
-  const s = z.object({ motto_vi: text(120).min(1), motto_en: text(120).min(1), intro_vi: text(800), intro_en: text(800), join_vi: text(800), join_en: text(800), email: z.union([z.literal(''), z.email()]) }).parse(await c.req.json());
+  const s = z.object({ motto_vi: text(120).min(1), motto_en: text(120).min(1), intro_vi: text(800), intro_en: text(800), join_vi: text(800), join_en: text(800), email: z.union([z.literal(''), z.email()]), form_url: url, facebook_url: url, location_vi: text(120), location_en: text(120) }).parse(await c.req.json());
   await c.env.DB.batch(KEYS.map((k) => c.env.DB.prepare('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(k, s[k])));
   await audit(c, 'settings.update');
   return c.json({ ok: true });
