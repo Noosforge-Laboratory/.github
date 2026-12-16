@@ -1,0 +1,23 @@
+# Contributing to Noosforge
+
+**English** · [Tiếng Việt](CONTRIBUTING.vi.md)
+
+Noosforge is a place for young people to learn and grow through real projects. You do not need to be an expert, and questions are welcome.
+
+1. **Pick a project** and run it on your computer, following its README.
+2. **Open an issue** before a large change, so nobody does the same work twice.
+3. **Create a branch**, make your change, and run the project's tests.
+4. **Open a pull request** that says what changed, why, and how you checked it. One topic per pull request.
+5. A maintainer reviews it. `main` accepts changes only through pull requests with passing checks.
+
+You may use AI tools. Read and understand everything you send: you are responsible for it.
+
+By contributing you agree that your work is published under the project's license.
+
+## Every repository needs
+
+- `README.md` in English and `README.vi.md` in Vietnamese, linked to each other
+- Screenshots of the interface, made with demo data
+- A `LICENSE` file
+- A CI workflow that runs on every pull request
+- No passwords, keys or customer data, in files or in history

@@ -1,0 +1,12 @@
+// https://www.noosforge.workers.dev (account id comes from CLOUDFLARE_ACCOUNT_ID until it is pinned here)
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "www",
+  "main": "worker/www.tsx",
+  "compatibility_date": "2026-08-01",
+  "workers_dev": true,
+  "assets": { "directory": "public" },
+  "observability": { "enabled": true },
+  "vars": { "PUBLIC_URL": "https://www.noosforge.workers.dev", "GITHUB_ORG": "Noosforge-Laboratory" },
+  "d1_databases": [{ "binding": "DB", "database_name": "noosforge", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }]
+}

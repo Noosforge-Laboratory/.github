@@ -1,0 +1,12 @@
+// https://admin.noosforge.workers.dev. Secrets: GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "admin",
+  "main": "worker/admin.ts",
+  "compatibility_date": "2026-08-01",
+  "workers_dev": true,
+  "assets": { "directory": "admin-web/dist", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*", "/media/*"] },
+  "observability": { "enabled": true },
+  "vars": { "PUBLIC_URL": "https://www.noosforge.workers.dev", "GITHUB_ORG": "Noosforge-Laboratory", "DEV_LOGIN": "false" },
+  "d1_databases": [{ "binding": "DB", "database_name": "noosforge", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }]
+}
