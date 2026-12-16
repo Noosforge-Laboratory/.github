@@ -71,7 +71,7 @@
         if (on && now - last > 70) {
           last = now; const h = cv.height / (Math.min(devicePixelRatio || 1, 2)), cs = getComputedStyle(root);
           ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,.09)'; ctx.fillRect(0, 0, cols * CELL, h);
-          ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = cs.getPropertyValue('--accent'); ctx.font = '13px ui-monospace, Menlo, monospace';
+          ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = cs.getPropertyValue('--accent'); ctx.font = '13px "NF Draw", "JetBrains Mono", ui-monospace, Menlo, monospace';
           for (let i = 0; i < cols; i++) {
             ctx.globalAlpha = .25 + Math.random() * .55; ctx.fillText(GLYPHS[(Math.random() * GLYPHS.length) | 0], i * CELL, drops[i] * CELL);
             drops[i] = drops[i] * CELL > h && Math.random() > .96 ? 0 : drops[i] + 1;
@@ -119,6 +119,20 @@
       dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
       zooms.forEach((a) => a.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); big.src = a.href; big.alt = a.querySelector('img')?.alt ?? ''; dlg.showModal(); }));
     }
+
+    // A soft light follows the pointer across cards.
+    const CARDS = '.pillars li, .steps li, .posts li, .team a, .people li, .project, .blocks > div, .person, .pager a';
+    if (matchMedia('(hover: hover)').matches) document.addEventListener('pointermove', (e) => {
+      const el = e.target instanceof Element ? e.target.closest(CARDS) : null; if (!el) return;
+      const r = el.getBoundingClientRect(); el.style.setProperty('--mx', `${e.clientX - r.left}px`); el.style.setProperty('--my', `${e.clientY - r.top}px`);
+    }, { passive: true });
+
+    // Long pages: a reading-progress line and a way back to the top.
+    if (document.querySelector('.doc')) { const bar = document.createElement('div'); bar.className = 'progress'; bar.setAttribute('aria-hidden', 'true'); document.body.append(bar); }
+    const up = document.createElement('button'); up.type = 'button'; up.className = 'totop'; up.textContent = '↑'; up.setAttribute('aria-label', vi ? 'Lên đầu trang' : 'Back to top');
+    up.addEventListener('click', () => scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })); document.body.append(up);
+    const onScroll = () => { const max = root.scrollHeight - innerHeight; root.style.setProperty('--read', max > 0 ? String(Math.min(1, scrollY / max)) : '0'); up.classList.toggle('on', scrollY > innerHeight * 1.2); };
+    addEventListener('scroll', onScroll, { passive: true }); onScroll();
 
     // Header shrinks after a little scroll.
     const top = document.querySelector('.top');

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { audit, devLogin, endSession, githubCallback, githubLogin, now, requireAdmin, requireUser, type AppEnv, type Ctx } from './lib/auth';
 import { renderMarkdown, safeUrl } from './lib/markdown';
 import { imageType, MAX_MEDIA, serveMedia, videoEmbed } from './lib/media';
-import { PROJECT_STATUS, type Member, type Message, type Post, type Project } from './lib/types';
+import { POST_KINDS, PROJECT_STATUS, type Member, type Message, type Post, type Project } from './lib/types';
 
 const app = new Hono<AppEnv>();
 app.use('/api/*', async (c, next) => { await next(); c.header('Cache-Control', 'no-store'); c.header('X-Content-Type-Options', 'nosniff'); });
@@ -34,27 +34,30 @@ const PostIn = z.object({
   slug: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).max(100),
   title_vi: text(200), title_en: text(200), excerpt_vi: text(400), excerpt_en: text(400),
   body_vi: text(100_000), body_en: text(100_000), cover: url, tags: z.array(z.string().trim().min(1).max(30)).max(8),
+  kind: z.enum(POST_KINDS).default('article'), project_id: z.string().regex(/^[a-z0-9-]{0,60}$/).default(''), pinned: z.boolean().default(false),
 }).refine((p) => p.title_vi.trim() || p.title_en.trim(), { path: ['title_vi'] });
 
 const getPost = (c: Ctx) => c.env.DB.prepare('SELECT p.*, u.name AS author FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id = ?').bind(c.req.param('id') ?? '').first<Post>();
 /** Members work on their own posts until publication; after that only admins change them, so nothing skips review. */
 const canEdit = (c: Ctx, p: Post) => c.get('user').role === 'admin' || (p.author_id === c.get('user').id && p.status !== 'published');
+/** Only admins decide what is pinned to the home page. */
+const pin = (c: Ctx, wanted: boolean) => (c.get('user').role === 'admin' && wanted ? 1 : 0);
 const canSee = (c: Ctx, p: Post) => c.get('user').role === 'admin' || p.author_id === c.get('user').id || p.status === 'published';
 
 app.get('/api/posts', async (c) => {
   const u = c.get('user');
-  const { results } = await c.env.DB.prepare(`SELECT p.id, p.slug, p.title_vi, p.title_en, p.status, p.author_id, p.updated_at, p.published_at, u.name AS author
+  const { results } = await c.env.DB.prepare(`SELECT p.id, p.slug, p.title_vi, p.title_en, p.status, p.kind, p.pinned, p.author_id, p.updated_at, p.published_at, u.name AS author
     FROM posts p JOIN users u ON u.id = p.author_id WHERE ? = 'admin' OR p.author_id = ? OR p.status = 'published' ORDER BY p.updated_at DESC LIMIT 500`).bind(u.role, u.id).all();
   return c.json(results);
 });
 app.get('/api/posts/:id', async (c) => {
   const p = await getPost(c);
-  return p && canSee(c, p) ? c.json({ ...p, tags: JSON.parse(p.tags), can_edit: canEdit(c, p) }) : c.json({ error: 'not_found' }, 404);
+  return p && canSee(c, p) ? c.json({ ...p, pinned: !!p.pinned, tags: JSON.parse(p.tags), can_edit: canEdit(c, p) }) : c.json({ error: 'not_found' }, 404);
 });
 app.post('/api/posts', async (c) => {
   const p = PostIn.parse(await c.req.json()), id = crypto.randomUUID(), t = now();
-  await c.env.DB.prepare(`INSERT INTO posts (id, slug, title_vi, title_en, excerpt_vi, excerpt_en, body_vi, body_en, cover, tags, author_id, created_at, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, p.slug, p.title_vi, p.title_en, p.excerpt_vi, p.excerpt_en, p.body_vi, p.body_en, p.cover, JSON.stringify(p.tags), c.get('user').id, t, t).run();
+  await c.env.DB.prepare(`INSERT INTO posts (id, slug, title_vi, title_en, excerpt_vi, excerpt_en, body_vi, body_en, cover, tags, kind, project_id, pinned, author_id, created_at, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, p.slug, p.title_vi, p.title_en, p.excerpt_vi, p.excerpt_en, p.body_vi, p.body_en, p.cover, JSON.stringify(p.tags), p.kind, p.project_id, pin(c, p.pinned), c.get('user').id, t, t).run();
   await audit(c, 'post.create', p.slug);
   return c.json({ id }, 201);
 });
@@ -64,8 +67,8 @@ app.put('/api/posts/:id', async (c) => {
   if (!canEdit(c, cur)) return c.json({ error: 'forbidden' }, 403);
   const body = await c.req.json<Record<string, unknown>>(), p = PostIn.parse(body), version = z.number().int().parse(body.version);
   // The status is checked again in the statement, so a post published meanwhile is not changed by its author.
-  const r = await c.env.DB.prepare(`UPDATE posts SET slug=?, title_vi=?, title_en=?, excerpt_vi=?, excerpt_en=?, body_vi=?, body_en=?, cover=?, tags=?, updated_at=?, version=version+1
-    WHERE id=? AND version=? AND status=?`).bind(p.slug, p.title_vi, p.title_en, p.excerpt_vi, p.excerpt_en, p.body_vi, p.body_en, p.cover, JSON.stringify(p.tags), now(), cur.id, version, cur.status).run();
+  const r = await c.env.DB.prepare(`UPDATE posts SET slug=?, title_vi=?, title_en=?, excerpt_vi=?, excerpt_en=?, body_vi=?, body_en=?, cover=?, tags=?, kind=?, project_id=?, pinned=?, updated_at=?, version=version+1
+    WHERE id=? AND version=? AND status=?`).bind(p.slug, p.title_vi, p.title_en, p.excerpt_vi, p.excerpt_en, p.body_vi, p.body_en, p.cover, JSON.stringify(p.tags), p.kind, p.project_id, c.get('user').role === 'admin' ? +p.pinned : cur.pinned, now(), cur.id, version, cur.status).run();
   if (!r.meta.changes) return c.json({ error: 'conflict' }, 409);
   await audit(c, 'post.update', p.slug);
   return c.json({ version: version + 1 });
@@ -105,6 +108,8 @@ app.post('/api/media', async (c) => {
 });
 
 /* ---------- Admins only ---------- */
+// Every signed-in member may read the project names, to say which project a post is about.
+app.get('/api/project-names', async (c) => c.json((await c.env.DB.prepare('SELECT id, name FROM projects ORDER BY position, name').all()).results));
 for (const p of ['members', 'projects', 'settings', 'audit', 'messages', 'overview']) { app.use(`/api/${p}`, requireAdmin); app.use(`/api/${p}/*`, requireAdmin); }
 
 app.get('/api/overview', async (c) => c.json(await c.env.DB.prepare(`SELECT

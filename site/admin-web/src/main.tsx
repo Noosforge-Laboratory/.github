@@ -6,8 +6,9 @@ import './admin.css';
 type User = { id: number; login: string; name: string; role: 'admin' | 'member' };
 type Me = { user: User; csrf: string; publicUrl: string; org: string };
 type Status = 'draft' | 'review' | 'published';
-type Row = { id: string; slug: string; title_vi: string; title_en: string; status: Status; author: string; updated_at: string };
-type Post = { slug: string; title_vi: string; title_en: string; excerpt_vi: string; excerpt_en: string; body_vi: string; body_en: string; cover: string; tags: string[]; status: Status; version: number; can_edit: boolean; published_at?: string | null };
+type Kind = 'article' | 'announcement' | 'product' | 'solution' | 'member';
+type Row = { id: string; slug: string; title_vi: string; title_en: string; status: Status; kind: Kind; pinned: number; author: string; updated_at: string };
+type Post = { slug: string; title_vi: string; title_en: string; excerpt_vi: string; excerpt_en: string; body_vi: string; body_en: string; cover: string; tags: string[]; kind: Kind; project_id: string; pinned: boolean; status: Status; version: number; can_edit: boolean; published_at?: string | null };
 type Member = { github_id: number; login: string; avatar: string; name: string; role_vi: string; role_en: string; focus_vi: string; focus_en: string; bio_vi: string; bio_en: string; link: string; photo: string; email: string; website: string; facebook: string; linkedin: string; visible: number | boolean; in_org: number; position: number };
 type Project = { id: string; name: string; summary_vi: string; summary_en: string; image: string; repo: string; site: string; body_vi: string; body_en: string; video: string; gallery: string[]; process_vi: string; process_en: string; status: string; stack: string; members: Link[]; visible: number | boolean; position: number };
 type Link = { member_id: number; role_vi: string; role_en: string };
@@ -54,19 +55,47 @@ function useSave() {
 let publicUrl = '';
 
 /* ---------- Posts ---------- */
-function Posts({ me }: { me: Me }) {
-  const { data, error, load } = useLoad<Row[]>('/posts'), [f, setF] = useState<Status | ''>('');
-  if (!data) return <Wait error={error} retry={load} />;
-  const rows = data.filter((r) => !f || r.status === f), n = data.filter((r) => r.status === 'review').length;
-  return <><div className="title"><h1>Bài viết</h1><a className="button" href="#/posts/new">Viết bài mới</a></div>
-    {me.user.role === 'admin' && n > 0 && f !== 'review' && <p className="tip">Có {n} bài đang chờ bạn duyệt. <button type="button" className="link" onClick={() => setF('review')}>Xem các bài này</button></p>}
-    <div className="row"><label htmlFor="f">Trạng thái</label><select id="f" value={f} onChange={(e) => setF(e.target.value as Status | '')}><option value="">Tất cả</option>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
-    {rows.length ? <div className="scroll"><table><thead><tr><th>Tiêu đề</th><th>Trạng thái</th><th>Tác giả</th><th>Cập nhật</th></tr></thead><tbody>{rows.map((r) => <tr key={r.id}><td><a href={`#/posts/${r.id}`}>{r.title_vi || r.title_en}</a></td><td><span className={`status ${r.status}`}>{STATUS[r.status]}</span></td><td>{r.author}</td><td className="num">{when(r.updated_at)}</td></tr>)}</tbody></table></div>
-      : <p className="soft">{f ? 'Không có bài nào ở trạng thái này.' : 'Chưa có bài viết nào. Hãy bắt đầu bằng một điều bạn vừa học được.'}</p>}</>;
+const KINDS: Record<Kind, [string, string]> = {
+  article: ['Bài viết', 'Bài kỹ thuật, ghi chép, hướng dẫn dài.'],
+  announcement: ['Thông báo', 'Tin chính thức của Noosforge: thay đổi, sự kiện, tuyển thành viên.'],
+  product: ['Sản phẩm mới', 'Ra mắt hoặc cập nhật lớn của một dự án.'],
+  solution: ['Giải pháp', 'Một thành viên trình bày cách giải một vấn đề cụ thể.'],
+  member: ['Tin thành viên', 'Giới thiệu thành viên mới, ghi nhận đóng góp.'],
+};
+/** A starting outline for each kind, so nobody faces an empty page. */
+const OUTLINE: Record<Kind, [string, string]> = {
+  article: ['', ''],
+  announcement: ['# Tóm tắt\n\nMột đoạn: điều gì thay đổi và từ khi nào.\n\n# Chi tiết\n\n- \n\n# Điều này có nghĩa gì với bạn\n\n\n# Liên hệ\n\nCâu hỏi xin gửi qua trang Liên hệ.\n', '# Summary\n\nOne paragraph: what changes, and from when.\n\n# Details\n\n- \n\n# What this means for you\n\n\n# Contact\n\nQuestions are welcome through the Contact page.\n'],
+  product: ['# Sản phẩm là gì\n\n\n# Giải quyết vấn đề gì\n\n\n# Có gì trong bản này\n\n- \n\n# Dùng thử\n\n```console\n$ \n```\n\n# Việc tiếp theo\n\n- [ ] \n\n# Người thực hiện\n\n', '# What it is\n\n\n# The problem it solves\n\n\n# What is in this release\n\n- \n\n# Try it\n\n```console\n$ \n```\n\n# What comes next\n\n- [ ] \n\n# Who built it\n\n'],
+  solution: ['# Vấn đề\n\n\n# Cách tiếp cận\n\n\n# Lời giải\n\n```text\n(sơ đồ hoặc mã)\n```\n\n# Kết quả và giới hạn\n\n\n# Điều học được\n\n', '# The problem\n\n\n# The approach\n\n\n# The solution\n\n```text\n(diagram or code)\n```\n\n# Results and limits\n\n\n# What I learned\n\n'],
+  member: ['# Giới thiệu\n\n\n# Đang làm gì ở Noosforge\n\n\n# Lời nhắn\n\n', '# Introduction\n\n\n# Working on at Noosforge\n\n\n# A note\n\n'],
+};
+const KindTag = ({ k }: { k: Kind }) => <span className={`tag ${k}`}>{KINDS[k][0]}</span>;
+function Create() {
+  return <ul className="create">{(Object.keys(KINDS) as Kind[]).map((k) => <li key={k}><a href={`#/new/${k}`}><strong>{KINDS[k][0]}</strong><small>{KINDS[k][1]}</small></a></li>)}</ul>;
 }
-const EMPTY: Post = { slug: '', title_vi: '', title_en: '', excerpt_vi: '', excerpt_en: '', body_vi: '', body_en: '', cover: '', tags: [], status: 'draft', version: 1, can_edit: true };
-function Editor({ id, me }: { id: string; me: Me }) {
-  const isNew = id === 'new', [p, setP] = useState<Post | undefined>(isNew ? EMPTY : undefined), [error, setError] = useState('');
+function Home({ me, n }: { me: Me; n?: Counts }) {
+  const admin = me.user.role === 'admin';
+  return <><div className="title"><h1>Xin chào, {me.user.name}</h1></div>
+    {admin && n && <ul className="stats"><li><a href="#/inbox"><b>{n.messages}</b><span>Tin nhắn chưa xử lý</span></a></li><li><a href="#/posts"><b>{n.review}</b><span>Bài chờ duyệt</span></a></li><li><a href="#/posts"><b>{n.drafts}</b><span>Bản nháp</span></a></li><li><a href="#/members"><b>{n.hidden}</b><span>Thành viên đang ẩn</span></a></li></ul>}
+    <h2>Viết gì hôm nay?</h2><p className="soft">Chọn loại bài. Mỗi loại có sẵn một dàn ý để bạn điền vào; bài của thành viên được quản trị viên duyệt trước khi lên website.</p><Create />
+    <p><a href="#/posts">Xem tất cả bài viết</a></p></>;
+}
+function Posts({ me }: { me: Me }) {
+  const { data, error, load } = useLoad<Row[]>('/posts'), [f, setF] = useState<Status | ''>(''), [k, setK] = useState<Kind | ''>('');
+  if (!data) return <Wait error={error} retry={load} />;
+  const rows = data.filter((r) => (!f || r.status === f) && (!k || r.kind === k)), n = data.filter((r) => r.status === 'review').length;
+  return <><div className="title"><h1>Bài viết</h1><a className="button" href="#/">Viết bài mới</a></div>
+    {me.user.role === 'admin' && n > 0 && f !== 'review' && <p className="tip">Có {n} bài đang chờ bạn duyệt. <button type="button" className="link" onClick={() => setF('review')}>Xem các bài này</button></p>}
+    <div className="row"><label htmlFor="f">Trạng thái</label><select id="f" value={f} onChange={(e) => setF(e.target.value as Status | '')}><option value="">Tất cả</option>{Object.entries(STATUS).map(([x, v]) => <option key={x} value={x}>{v}</option>)}</select>
+      <label htmlFor="k">Loại</label><select id="k" value={k} onChange={(e) => setK(e.target.value as Kind | '')}><option value="">Tất cả</option>{Object.entries(KINDS).map(([x, v]) => <option key={x} value={x}>{v[0]}</option>)}</select></div>
+    {rows.length ? <div className="scroll"><table><thead><tr><th>Tiêu đề</th><th>Loại</th><th>Trạng thái</th><th>Tác giả</th><th>Cập nhật</th></tr></thead><tbody>{rows.map((r) => <tr key={r.id}><td><a href={`#/posts/${r.id}`}>{r.title_vi || r.title_en}</a>{!!r.pinned && <small>Đang ghim ở trang chủ</small>}</td><td><KindTag k={r.kind} /></td><td><span className={`status ${r.status}`}>{STATUS[r.status]}</span></td><td>{r.author}</td><td className="num">{when(r.updated_at)}</td></tr>)}</tbody></table></div>
+      : <p className="soft">{f || k ? 'Không có bài nào khớp bộ lọc này.' : 'Chưa có bài viết nào. Hãy bắt đầu bằng một điều bạn vừa học được.'}</p>}</>;
+}
+const EMPTY: Post = { slug: '', title_vi: '', title_en: '', excerpt_vi: '', excerpt_en: '', body_vi: '', body_en: '', cover: '', tags: [], kind: 'article', project_id: '', pinned: false, status: 'draft', version: 1, can_edit: true };
+function Editor({ id, me, kind = 'article' }: { id: string; me: Me; kind?: Kind }) {
+  const isNew = id === 'new', [p, setP] = useState<Post | undefined>(isNew ? { ...EMPTY, kind, body_vi: OUTLINE[kind][0], body_en: OUTLINE[kind][1] } : undefined), [error, setError] = useState('');
+  const names = useLoad<{ id: string; name: string }[]>('/project-names');
   const [l, setL] = useState<'vi' | 'en'>('vi'), [html, setHtml] = useState<string>(), [autoSlug, setAuto] = useState(isNew), [tags, setTags] = useState(''), [changed, setChanged] = useState(false), s = useSave(), body = useRef<HTMLTextAreaElement>(null);
   const load = useCallback(() => { if (!isNew) api<Post>(`/posts/${id}`).then((x) => { setP(x); setTags(x.tags.join(', ')); setError(''); }, (e) => setError(msg(e))); }, [id, isNew]);
   useEffect(load, [load]);
@@ -92,7 +121,7 @@ function Editor({ id, me }: { id: string; me: Me }) {
   }, 'Đã chèn ảnh. Nhớ sửa phần mô tả ảnh và lưu bài.').then((ok) => { if (ok) dirty = true; }); };
   return <form onSubmit={(e) => { e.preventDefault(); if (!ro) void s.run(store); }}>
     <p><a href="#/posts">Tất cả bài viết</a></p>
-    <div className="title"><h1>{isNew ? 'Bài viết mới' : p[`title_${l}`] || p.title_vi || p.title_en}</h1><span className={`status ${p.status}`}>{STATUS[p.status]}</span></div>
+    <div className="title"><h1>{isNew ? `Viết: ${KINDS[p.kind][0]}` : p[`title_${l}`] || p.title_vi || p.title_en}</h1><KindTag k={p.kind} /><span className={`status ${p.status}`}>{STATUS[p.status]}</span></div>
     {!p.can_edit && <p className="tip">Bài đã xuất bản nên chỉ quản trị viên sửa được.</p>}
     <div className="tabs" role="group" aria-label="Ngôn ngữ đang sửa">{(['vi', 'en'] as const).map((x) => <button key={x} type="button" aria-pressed={l === x} onClick={() => setL(x)}>{x === 'vi' ? 'Tiếng Việt' : 'English'}</button>)}</div>
     <div className="editor"><div>
@@ -101,8 +130,11 @@ function Editor({ id, me }: { id: string; me: Me }) {
       <div className="field"><div className="row between"><label htmlFor="body">Nội dung</label><span className="row"><label className={`link file${ro ? ' off' : ''}`}>Chèn ảnh<input type="file" accept="image/png,image/jpeg,image/webp" disabled={ro} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void addImage(f); }} /></label><button type="button" className="link" aria-pressed={html !== undefined} onClick={() => setHtml(html === undefined ? '' : undefined)}>{html === undefined ? 'Xem trước' : 'Đóng xem trước'}</button></span></div>
         <div className={html === undefined ? '' : 'split'}><textarea id="body" ref={body} className="body" value={text} onChange={(e) => set(`body_${l}`)(e.target.value)} disabled={ro} aria-describedby="md" />
           {html !== undefined && <div className="preview" aria-label="Xem trước" dangerouslySetInnerHTML={{ __html: html || '<p>Chưa có nội dung.</p>' }} />}</div>
-        <small id="md">Viết bằng Markdown: ## tiêu đề, **đậm**, [chữ](https://link), - danh sách.</small></div>
+        <small id="md">Viết bằng Markdown: # mục lớn, ## mục nhỏ, **đậm**, [chữ](https://link), - danh sách, - [ ] việc cần làm, ```console cho khối lệnh, ```text cho sơ đồ, &gt; **Lưu ý:** cho ghi chú. Các mục lớn tự thành mục lục.</small></div>
     </div><aside>
+      <div className="field"><label htmlFor="kind">Loại bài</label><select id="kind" value={p.kind} disabled={ro} onChange={(e) => set('kind')(e.target.value)}>{Object.entries(KINDS).map(([x, v]) => <option key={x} value={x}>{v[0]}</option>)}</select><small>{KINDS[p.kind][1]}</small></div>
+      <div className="field"><label htmlFor="proj">Thuộc dự án</label><select id="proj" value={p.project_id} disabled={ro} onChange={(e) => set('project_id')(e.target.value)}><option value="">Không gắn dự án</option>{(names.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select><small>Bài sẽ hiện ở trang của dự án đó.</small></div>
+      {admin && <label className="check"><input type="checkbox" checked={p.pinned} disabled={ro} onChange={(e) => { mark(); setP((o) => ({ ...o!, pinned: e.target.checked })); }} />Ghim lên đầu trang chủ</label>}
       <Field label="Đường dẫn" hint={`${publicUrl}/vi/posts/${p.slug || '…'}`} value={p.slug} onChange={(v) => { setAuto(false); set('slug')(v); }} max={100} disabled={ro} />
       <Field label="Thẻ" hint="Cách nhau bằng dấu phẩy, tối đa 8 thẻ." value={tags} onChange={(v) => { mark(); setTags(v); }} disabled={ro} />
       <ImageField label="Ảnh bìa" value={p.cover} onChange={set('cover')} disabled={ro} />
@@ -233,17 +265,17 @@ function Login({ error }: { error?: string }) {
   return <main className="login"><span className="logo" aria-hidden="true" /><h1>Noosforge Admin</h1><p>Nơi thành viên Noosforge viết bài và quản lý website.</p>{(error || LOGIN_ERR[q]) && <p className="alert" role="alert">{error || LOGIN_ERR[q]}</p>}<a className="button" href="/api/auth/login">Đăng nhập bằng GitHub</a></main>;
 }
 function App() {
-  const [me, setMe] = useState<Me | null>(), [n, setN] = useState<Counts>(), [err, setErr] = useState(''), [route, setRoute] = useState(location.hash.slice(1) || '/posts'), cur = useRef(location.hash);
+  const [me, setMe] = useState<Me | null>(), [n, setN] = useState<Counts>(), [err, setErr] = useState(''), [route, setRoute] = useState(location.hash.slice(1) || '/'), cur = useRef(location.hash);
   useEffect(() => { api<Me>('/me').then((m) => { setCsrf(m.csrf); publicUrl = m.publicUrl; setMe(m); }, (e: Error & { status?: number }) => { if (e.status !== 401) setErr(e.message); setMe(null); }); }, []);
-  useEffect(() => { const h = () => { if (location.hash === cur.current) return; if (!leaveOk()) { history.replaceState(null, '', cur.current || '#/posts'); return; } dirty = false; cur.current = location.hash; setRoute(location.hash.slice(1) || '/posts'); scrollTo(0, 0); }; addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, []);
+  useEffect(() => { const h = () => { if (location.hash === cur.current) return; if (!leaveOk()) { history.replaceState(null, '', cur.current || '#/posts'); return; } dirty = false; cur.current = location.hash; setRoute(location.hash.slice(1) || '/'); scrollTo(0, 0); }; addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, []);
   const count = useCallback(() => { api<Counts>('/overview').then(setN, () => undefined); }, []);
   useEffect(() => { if (me?.user.role === 'admin') count(); }, [me, route, count]);
   if (me === undefined) return <p className="login soft" role="status">Đang tải…</p>;
   if (!me) return <Login error={err} />;
-  const admin = me.user.role === 'admin', nav = [['/posts', 'Bài viết'], ...(admin ? [['/inbox', n?.messages ? `Hộp thư (${n.messages})` : 'Hộp thư'], ['/members', 'Thành viên'], ['/projects', 'Dự án'], ['/settings', 'Nội dung trang'], ['/log', 'Nhật ký']] : [])] as [string, string][];
-  const id = route.match(/^\/posts\/([\w-]+)$/)?.[1];
-  const page = id ? <Editor key={id} id={id} me={me} /> : admin && route === '/inbox' ? <Inbox changed={count} /> : admin && route === '/members' ? <Members me={me} /> : admin && route === '/projects' ? <Projects /> : admin && route === '/settings' ? <Settings /> : admin && route === '/log' ? <Log /> : <Posts me={me} />;
-  return <div className="shell"><header><a className="brand" href="#/posts"><span className="logo" aria-hidden="true" />Noosforge</a><nav aria-label="Quản lý">{nav.map(([h, n]) => <a key={h} href={`#${h}`} aria-current={route.startsWith(h) ? 'page' : undefined}>{n}</a>)}</nav>
-    <div className="who"><a href={publicUrl} target="_blank" rel="noreferrer">Xem website</a><span>{me.user.name}<small>{admin ? 'Quản trị viên' : 'Thành viên'}</small></span><button type="button" className="link" onClick={() => { if (leaveOk()) { dirty = false; api('/auth/logout', 'POST').finally(() => location.assign('/')); } }}>Đăng xuất</button></div></header><main>{admin && n && route === '/posts' && (n.messages + n.review + n.hidden > 0) && <p className="tip overview">{n.messages > 0 && <a href="#/inbox">{n.messages} tin nhắn chưa xử lý</a>}{n.review > 0 && <span>{n.review} bài chờ duyệt</span>}{n.drafts > 0 && <span>{n.drafts} bản nháp</span>}{n.hidden > 0 && <a href="#/members">{n.hidden} thành viên đang ẩn</a>}</p>}{page}</main></div>;
+  const admin = me.user.role === 'admin', nav = [['/', 'Tổng quan'], ['/posts', 'Bài viết'], ...(admin ? [['/inbox', n?.messages ? `Hộp thư (${n.messages})` : 'Hộp thư'], ['/members', 'Thành viên'], ['/projects', 'Dự án'], ['/settings', 'Nội dung trang'], ['/log', 'Nhật ký']] : [])] as [string, string][];
+  const id = route.match(/^\/posts\/([\w-]+)$/)?.[1], fresh = route.match(/^\/new\/(article|announcement|product|solution|member)$/)?.[1] as Kind | undefined;
+  const page = fresh ? <Editor key={`new-${fresh}`} id="new" me={me} kind={fresh} /> : id ? <Editor key={id} id={id} me={me} /> : route === '/' ? <Home me={me} n={n} /> : admin && route === '/inbox' ? <Inbox changed={count} /> : admin && route === '/members' ? <Members me={me} /> : admin && route === '/projects' ? <Projects /> : admin && route === '/settings' ? <Settings /> : admin && route === '/log' ? <Log /> : <Posts me={me} />;
+  return <div className="shell"><header><a className="brand" href="#/"><span className="logo" aria-hidden="true" />Noosforge</a><nav aria-label="Quản lý">{nav.map(([h, n]) => <a key={h} href={`#${h}`} aria-current={(h === '/' ? route === '/' : route.startsWith(h) || (h === '/posts' && route.startsWith('/new/'))) ? 'page' : undefined}>{n}</a>)}</nav>
+    <div className="who"><a href={publicUrl} target="_blank" rel="noreferrer">Xem website</a><span>{me.user.name}<small>{admin ? 'Quản trị viên' : 'Thành viên'}</small></span><button type="button" className="link" onClick={() => { if (leaveOk()) { dirty = false; api('/auth/logout', 'POST').finally(() => location.assign('/')); } }}>Đăng xuất</button></div></header><main>{page}</main></div>;
 }
 createRoot(document.getElementById('root')!).render(<App />);

@@ -5,10 +5,13 @@ export type Env = {
 export type Role = 'admin' | 'member';
 export type User = { id: number; login: string; name: string; avatar: string; role: Role };
 export type Status = 'draft' | 'review' | 'published';
+export const POST_KINDS = ['article', 'announcement', 'product', 'solution', 'member'] as const;
+export type PostKind = (typeof POST_KINDS)[number];
 export type Post = {
   id: string; slug: string; title_vi: string; title_en: string; excerpt_vi: string; excerpt_en: string;
   body_vi: string; body_en: string; cover: string; tags: string; status: Status; author_id: number; version: number;
   created_at: string; updated_at: string; published_at: string | null; author?: string;
+  kind: PostKind; project_id: string; pinned: number;
 };
 export type Member = {
   github_id: number; login: string; avatar: string; name: string; role_vi: string; role_en: string;

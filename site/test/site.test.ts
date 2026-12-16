@@ -275,5 +275,21 @@ describe('team, policies and documentation pages', () => {
     await call(as('boss'), 'DELETE', '/api/projects/case-proj');
     expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM project_members').first<number>('n'))).toBe(0);
   });
+  it('publishes announcements and product news apart from articles, and only admins pin', async () => {
+    expect((await call(as('an'), 'POST', '/api/posts', post({ slug: 'la', kind: 'press-release' }))).status).toBe(400);
+    const mine = await make(as('an'), { slug: 'giai-phap', kind: 'solution', title_vi: 'Giải pháp của An', pinned: true });
+    expect((await (await call(as('an'), 'GET', `/api/posts/${mine}`)).json<{ pinned: boolean; kind: string }>())).toMatchObject({ pinned: false, kind: 'solution' });
+    const news = await make(as('boss'), { slug: 'ra-mat', kind: 'product', title_vi: 'Ra mắt bản mới', project_id: 'noosync', pinned: true });
+    const art = await make(as('boss'), { slug: 'bai-thuong', title_vi: 'Bài thường' });
+    for (const x of [mine, news, art]) expect((await call(as('boss'), 'POST', `/api/posts/${x}/status`, { status: 'published', version: 1 })).status).toBe(200);
+    const home = await (await page('/vi')).text();
+    expect(home).toMatch(/class="flash" href="\/vi\/posts\/ra-mat"/); // the pinned one leads
+    expect(home).toContain('id="news"');
+    const only = await (await page('/vi/posts?kind=solution')).text();
+    expect(only).toContain('Giải pháp của An');
+    expect(only).not.toContain('Bài thường');
+    expect(await (await page('/vi/posts?kind=nonsense')).text()).toContain('Bài thường'); // an unknown filter shows everything
+    expect(await (await page('/vi/projects/noosync')).text()).toContain('Ra mắt bản mới');
+    expect((await (await call(as('an'), 'GET', '/api/project-names')).json<{ id: string }[]>()).some((x) => x.id === 'noosync')).toBe(true);
+  });
 });
-
