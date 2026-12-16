@@ -58,6 +58,7 @@ img { max-width: 100%; height: auto; display: block; }
   @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
   @keyframes write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 }
+.hero .eyebrow { font: 700 .8rem/1.4 "Be Vietnam Pro", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--red); max-width: none; margin: 0 0 .9rem; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.75rem; margin-top: 2rem; }
 .button { display: inline-block; background: var(--violet); color: var(--on-violet); padding: .75rem 1.4rem; border-radius: .5rem; text-decoration: none; font-weight: 600; }
 .button:hover { background: var(--ink); color: var(--paper); }
@@ -66,6 +67,9 @@ img { max-width: 100%; height: auto; display: block; }
 
 section.wrap { padding-block: clamp(2.75rem, 6vw, 4.5rem); } section.wrap + section.wrap { padding-top: 0; }
 section > h2 { font-size: clamp(1.7rem, 3.4vw, 2.3rem); margin-bottom: 1.75rem; }
+.pillars { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.75rem 2.5rem; }
+.pillars li { padding-top: .9rem; border-top: 2px solid var(--edge); }
+.pillars h2 { font-size: 1.2rem; } .pillars p { color: var(--soft); margin-top: .4rem; max-width: 24rem; }
 .projects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3.5rem 2.5rem; }
 .project img { border: 1px solid var(--edge); border-radius: .5rem; aspect-ratio: 16/10; width: 100%; object-fit: cover; object-position: top left; background: var(--tint); }
 .project h3 { font-size: 1.5rem; margin-top: 1rem; } .project p { color: var(--soft); max-width: 34rem; }
@@ -93,6 +97,6 @@ section > h2 { font-size: clamp(1.7rem, 3.4vw, 2.3rem); margin-bottom: 1.75rem; 
 footer { border-top: 1px solid var(--edge); } footer .wrap { display: flex; flex-wrap: wrap; gap: .5rem 2rem; padding-block: 1.75rem; } footer span { margin-right: auto; color: var(--soft); }
 @media (max-width: 46rem) {
   .top nav { order: 3; width: 100%; justify-content: space-between; gap: 0 .75rem; } .top nav a { font-size: .97rem; }
-  .hero .wrap { grid-template-columns: 1fr; gap: 1.5rem; } .mark { order: -1; width: 9.5rem; } .projects, .lead { grid-template-columns: minmax(0, 1fr); } .lead { gap: 1rem; } .lead h3 { font-size: 1.6rem; }
+  .hero .wrap { grid-template-columns: 1fr; gap: 1.5rem; } .mark { order: -1; width: 9.5rem; } .projects, .lead, .pillars { grid-template-columns: minmax(0, 1fr); } .pillars { gap: 1.5rem; } .lead { gap: 1rem; } .lead h3 { font-size: 1.6rem; }
   .posts li { grid-template-columns: 1fr; }
 }

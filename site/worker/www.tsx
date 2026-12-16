@@ -17,6 +17,8 @@ const T = {
     nf: 'Không tìm thấy trang này', nfText: 'Địa chỉ có thể đã đổi hoặc gõ nhầm.', back: 'Về trang chủ', shot: 'Giao diện', github: 'GitHub của Noosforge', profile: 'Trang cá nhân',
     steps: [['Chọn một dự án', 'Đọc README và chạy thử trên máy bạn.'], ['Tìm việc vừa sức', 'Xem mục Issues, hoặc mở một issue để hỏi.'], ['Gửi pull request', 'Chúng tôi đọc, góp ý và cùng bạn hoàn thiện.']],
     projDesc: 'Những dự án thật mà chúng tôi đang làm.', postDesc: 'Điều chúng tôi học được khi làm dự án.', memDesc: 'Những người đang làm nên Noosforge.', guide: 'Đọc hướng dẫn đóng góp', mail: 'Hoặc viết cho chúng tôi:',
+    lab: 'Phòng thí nghiệm mở',
+    pillars: [['Làm dự án thật', 'Không phải bài tập mô phỏng — phần mềm chạy được, người khác dùng được.'], ['Học bằng cách làm', 'Người mới và người có kinh nghiệm cùng xây trên một dự án.'], ['Mở và công khai', 'Mã nguồn, cách làm và điều học được đều công khai trên GitHub.']],
   },
   en: {
     home: 'Home', projects: 'Projects', posts: 'Posts', members: 'Members', join: 'Join', skip: 'Skip to content', theme: 'Switch between light and dark',
@@ -25,6 +27,8 @@ const T = {
     nf: 'This page was not found', nfText: 'The address may have changed or been mistyped.', back: 'Back to home', shot: 'Screenshot of', github: 'Noosforge on GitHub', profile: 'Profile',
     steps: [['Pick a project', 'Read its README and run it on your computer.'], ['Find a task that fits', 'Look at Issues, or open one to ask.'], ['Send a pull request', 'We read it, comment, and finish it with you.']],
     projDesc: 'The real projects we are working on.', postDesc: 'What we learn while building.', memDesc: 'The people who make Noosforge.', guide: 'Read the contributing guide', mail: 'Or write to us:',
+    lab: 'An open lab',
+    pillars: [['Build real projects', 'Not simulated exercises — software that runs and that people use.'], ['Learn by building', 'Newcomers and experienced builders work on the same project.'], ['Open and public', 'Code, process and lessons all live in the open on GitHub.']],
   },
 } as const;
 const other = (l: Lang): Lang => (l === 'vi' ? 'en' : 'vi');
@@ -104,10 +108,11 @@ site.get('/', async (c) => {
   const l = lang(c), t = T[l], [s, pr, po] = await Promise.all([settings(c.env.DB), projects(c), posts(c, 3)]);
   return Page(c, { l, path: '', desc: pick(s, 'intro', l), children: <>
     <section class="hero"><div class="wrap">
-      <div><h1>{pick(s, 'motto', l)}</h1><Stroke cls="underline" /><p>{pick(s, 'intro', l)}</p>
+      <div><p class="eyebrow">{t.lab}</p><h1>{pick(s, 'motto', l)}</h1><Stroke cls="underline" /><p>{pick(s, 'intro', l)}</p>
         <p class="actions"><a class="button" href={`/${l}/projects`}>{t.seeProjects}</a><a href={`/${l}/join`}>{t.joinUs}</a></p></div>
       <div class="mark" aria-hidden="true"></div>
     </div></section>
+    <section class="wrap"><ul class="pillars">{t.pillars.map(([h, p]) => <li><h2>{h}</h2><p>{p}</p></li>)}</ul></section>
     <section class="wrap"><h2>{t.projects}</h2><div class="projects">{pr.slice(0, 3).map((p, i) => <ProjectItem p={p} l={l} lead={i === 0} />)}</div><p class="more"><a href={`/${l}/projects`}>{t.allProjects}</a></p></section>
     <section class="wrap"><h2>{t.latest}</h2>{po.length ? <><ol class="posts">{po.map((p) => <PostRow p={p} l={l} />)}</ol><p class="more"><a href={`/${l}/posts`}>{t.allPosts}</a></p></> : <p class="empty">{t.noPosts}</p>}</section>
   </> });
