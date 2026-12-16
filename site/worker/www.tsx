@@ -32,7 +32,7 @@ const T = {
     valuesH: 'Giá trị của chúng tôi',
     valuesList: [['Làm thứ thật', 'Ưu tiên phần mềm chạy được hơn là slide và lời hứa.'], ['Học công khai', 'Sai ở nơi ai cũng thấy, và sửa cũng ở đó.'], ['Giúp nhau đi lên', 'Người biết trước chỉ lại người tới sau.'], ['Làm xong rồi kể lại', 'Đưa sản phẩm ra, rồi chia sẻ cách mình làm.']],
     contact: 'Liên hệ', apply: 'Đăng ký tham gia', based: 'Đặt tại',
-    work: 'Dự án nổi bật', journal: 'Nhật ký', ctaH: 'Bắt đầu xây cùng chúng tôi.', demo: 'Video demo', overview: 'Giới thiệu',
+    work: 'Dự án nổi bật', journal: 'Nhật ký', ctaH: 'Bắt đầu xây cùng chúng tôi.', demo: 'Video demo', overview: 'Giới thiệu', statement: ['Làm thật.', 'Học công khai.'],
   },
   en: {
     home: 'Home', projects: 'Projects', posts: 'Posts', members: 'Members', join: 'Join', skip: 'Skip to content', theme: 'Switch between light and dark',
@@ -56,7 +56,7 @@ const T = {
     valuesH: 'What we value',
     valuesList: [['Build real things', 'Working software over slides and promises.'], ['Learn in the open', 'Make mistakes where others can see them, and fix them there too.'], ['Help each other up', 'Those who know pass it on to those arriving.'], ['Ship, then tell the story', 'Put the work out, then share how it was made.']],
     contact: 'Contact', apply: 'Apply to join', based: 'Based in',
-    work: 'Selected work', journal: 'Journal', ctaH: 'Start building with us.', demo: 'Demo video', overview: 'Overview',
+    work: 'Selected work', journal: 'Journal', ctaH: 'Start building with us.', demo: 'Demo video', overview: 'Overview', statement: ['Build real.', 'Learn in the open.'],
   },
 } as const;
 const other = (l: Lang): Lang => (l === 'vi' ? 'en' : 'vi');
@@ -115,7 +115,7 @@ const ProjectItem = ({ p, l, lead }: { p: Project; l: Lang; lead?: boolean }) =>
       <p class="links">{p.repo ? <a href={p.repo}>{T[l].source}</a> : <span>{T[l].priv}</span>}{p.site && <a href={p.site}>{T[l].visit}</a>}</p></div>
   </article>;
 };
-const PostRow = ({ p, l }: { p: Post; l: Lang }) => <li><time datetime={p.published_at!}>{date(p.published_at!, l)}</time><div><h3><a href={`/${l}/posts/${p.slug}`}>{pick(p, 'title', l)}</a></h3><p>{pick(p, 'excerpt', l)}</p></div></li>;
+const PostRow = ({ p, l }: { p: Post; l: Lang }) => <li class="reveal">{p.cover && <span class="shot"><img src={p.cover} alt="" loading="lazy" width="1200" height="600" /></span>}<time datetime={p.published_at!}>{date(p.published_at!, l)}</time><h3><a href={`/${l}/posts/${p.slug}`}>{pick(p, 'title', l)}</a></h3><p>{pick(p, 'excerpt', l)}</p></li>;
 const projects = async (c: Context<E>) => (await c.env.DB.prepare('SELECT * FROM projects WHERE visible=1 ORDER BY position, name').all<Project>()).results;
 const posts = async (c: Context<E>, n: number) => (await c.env.DB.prepare(`SELECT p.*, u.name AS author FROM posts p JOIN users u ON u.id=p.author_id WHERE ${PUBLISHED} ORDER BY p.published_at DESC LIMIT ?`).bind(n).all<Post>()).results;
 
@@ -130,23 +130,33 @@ app.get('/sitemap.xml', async (c) => {
 const site = new Hono<E>();
 const lang = (c: Context<E>) => c.req.param('lang') as Lang;
 site.get('/', async (c) => {
-  const l = lang(c), t = T[l], [s, pr, po] = await Promise.all([settings(c.env.DB), projects(c), posts(c, 4)]);
+  const l = lang(c), t = T[l], [s, pr, all] = await Promise.all([settings(c.env.DB), projects(c), posts(c, 200)]), po = all.slice(0, 3);
   return Page(c, { l, path: '', desc: pick(s, 'intro', l), children: <>
-    <section class="hero"><div class="glow" aria-hidden="true"></div><div class="mark" aria-hidden="true"></div><div class="wrap"><div class="inner">
-      <p class="eyebrow">{t.lab}</p><h1>{pick(s, 'motto', l)}</h1><p class="lead">{pick(s, 'intro', l)}</p>
-      <p class="actions"><a class="button" href={`/${l}/projects`}>{t.seeProjects}</a><a class="button ghost" href={`/${l}/about`}>{t.about}</a></p>
-    </div></div></section>
-    <section class="band"><div class="wrap"><ul class="pillars">{t.pillars.map(([h, p]) => <li class="reveal"><h3>{h}</h3><p>{p}</p></li>)}</ul></div></section>
-    <section class="band"><div class="wrap">
+    <section class="hero"><div class="grid" aria-hidden="true"></div><div class="glow" aria-hidden="true"></div><div class="scan" aria-hidden="true"></div><div class="mark" aria-hidden="true"></div><div class="wrap">
+      <p class="tabs"><a href="#main">index.page</a><a href="#principles">principles.section</a><a href="#work">work.section</a>{po.length > 0 && <a href="#journal">journal.section</a>}<a href="#join">join.section</a></p>
+      <div class="inner">
+        <h1>{pick(s, 'motto', l)}</h1><p class="lead">{pick(s, 'intro', l)}</p>
+        <p class="actions"><a class="button" href={`/${l}/projects`}>{t.seeProjects}</a><a class="button ghost" href={`/${l}/about`}>{t.about}</a></p>
+      </div>
+      <div class="console"><p class="bar"><span>noosforge.status</span><span>{t.lab}</span></p><dl>
+        <div><dt>{t.projects}</dt><dd><b>{String(pr.length).padStart(2, '0')}</b></dd></div>
+        <div><dt>{t.posts}</dt><dd><b>{String(all.length).padStart(2, '0')}</b></dd></div>
+        <div><dt>{l === 'vi' ? 'Mã nguồn' : 'Source'}</dt><dd>{l === 'vi' ? 'Mở' : 'Open'}</dd></div>
+        <div><dt>{l === 'vi' ? 'Ngôn ngữ' : 'Languages'}</dt><dd>VI / EN</dd></div>
+      </dl></div>
+    </div></section>
+    <section class="band" id="principles"><div class="wrap"><p class="statement reveal">{t.statement[0]} <em>{t.statement[1]}</em></p><ul class="pillars">{t.pillars.map(([h, p]) => <li class="reveal"><h3>{h}</h3><p>{p}</p></li>)}</ul></div></section>
+    <section class="band" id="work"><div class="wrap">
       <div class="section-head reveal"><div><p class="eyebrow">{t.work}</p><h2>{t.projects}</h2></div><a class="more" href={`/${l}/projects`}>{t.allProjects}</a></div>
       <div class="projects">{pr.slice(0, 3).map((p, i) => <ProjectItem p={p} l={l} lead={i === 0} />)}</div>
     </div></section>
-    {po.length > 0 && <section class="band"><div class="wrap">
+    {po.length > 0 && <section class="band" id="journal"><div class="wrap">
       <div class="section-head reveal"><div><p class="eyebrow">{t.journal}</p><h2>{t.latest}</h2></div><a class="more" href={`/${l}/posts`}>{t.allPosts}</a></div>
       <ol class="posts">{po.map((p) => <PostRow p={p} l={l} />)}</ol>
     </div></section>}
-    <section class="band cta"><div class="wrap reveal">
-      <p class="eyebrow" style="justify-content:center">{t.join}</p><h2>{t.ctaH}</h2>
+    <section class="band cta" id="join"><div class="wrap reveal">
+      <pre aria-hidden="true">{'def join(self):\n    pick("a small task")\n    build(in_the_open=True)'}</pre><pre aria-hidden="true">{'while learning:\n    ship()\n    share("what you learned")'}</pre>
+      <p class="eyebrow">{t.join}</p><h2>{t.ctaH}</h2>
       <p class="actions"><a class="button" href={`/${l}/join`}>{t.joinUs}</a></p>
     </div></section>
   </> });
