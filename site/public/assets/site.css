@@ -345,8 +345,6 @@ html { font-synthesis-weight: none; }
 .faq summary { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.3rem .25rem; font: 400 1.25rem/1.3 var(--display); cursor: pointer; list-style: none; } .faq summary::-webkit-details-marker { display: none; }
 .faq summary::after { content: "+"; font: 300 1.6rem/1 var(--display); color: var(--accent); transition: transform .25s; } .faq details[open] summary::after { transform: rotate(45deg); } .faq summary:hover { color: var(--accent); } .faq p { color: var(--soft); padding: 0 .25rem 1.5rem; max-width: 44rem; }
 .project .state { display: inline-block; margin-bottom: .8rem; font-size: .74rem; } .project .chips { margin-top: 1rem; } .project .chips li { font-size: .7rem; color: var(--soft); }
-/* A light that follows the pointer across cards. */
-:is(.pillars li, .steps li, .posts li, .team a, .people li, .project, .blocks > div, .person, .pager a) { background-image: radial-gradient(22rem circle at var(--mx, -40rem) var(--my, -40rem), color-mix(in oklab, var(--accent) 11%, transparent), transparent 60%); }
 .progress { position: fixed; inset: 0 0 auto 0; height: 2px; z-index: 60; background: var(--accent); transform-origin: 0 50%; transform: scaleX(var(--read, 0)); pointer-events: none; }
 .totop { position: fixed; right: clamp(1rem, 3vw, 2rem); bottom: clamp(1rem, 3vw, 2rem); z-index: 40; width: 2.8rem; height: 2.8rem; border-radius: .7rem; border: 1px solid var(--line-2); background: var(--bg-2); color: var(--accent); font: 400 1.1rem/1 var(--draw); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .25s, border-color .25s, transform .25s; }
 .totop.on { opacity: 1; pointer-events: auto; } .totop:hover { border-color: var(--accent); transform: translateY(-3px); }
@@ -355,3 +353,24 @@ html { font-synthesis-weight: none; }
 @media (max-width: 56rem) { .news li { grid-template-columns: minmax(0, 1fr); gap: .8rem; } .news .when { display: flex; align-items: center; gap: .8rem; } .news .go { display: none; } .blocks, .steps.three, .steps.four { grid-template-columns: minmax(0, 1fr); } .flash { font-size: .76rem; } }
 .people .study { display: grid; gap: .35rem; margin-top: .9rem; padding-top: .9rem; border-top: 1px dashed var(--line-2); } .people .study div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .75rem; align-items: baseline; }
 .people .study dt { font: 500 .68rem/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); } .people .study dd { margin: 0; font-size: .92rem; color: var(--soft); }
+/* ---------- pointer light: the page reacts to where the mouse is ---------- */
+/* Cards: a soft pool of light inside, and the border itself lights up nearest the pointer. */
+@media (hover: hover) and (pointer: fine) {
+  :is(.pillars li, .steps li, .posts li, .news li, .chapters li, .team a, .people li, .project, .blocks > div, .person, .pager a, .faq details, .facts, figure.code):hover {
+    background-image: radial-gradient(26rem circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--accent) 9%, transparent), transparent 62%);
+  }
+  :is(.pillars li, .steps li, .team a, .people li, .project, .blocks > div, .person, .pager a, .facts, figure.code):hover {
+    border-color: transparent;
+    background:
+      radial-gradient(26rem circle at var(--mx, 50%) var(--my, 50%), color-mix(in oklab, var(--accent) 9%, transparent), transparent 62%) padding-box,
+      linear-gradient(var(--bg-2), var(--bg-2)) padding-box,
+      radial-gradient(15rem circle at var(--mx, 50%) var(--my, 50%), var(--accent), var(--line-2) 72%) border-box;
+  }
+  .button, .theme, .totop { translate: var(--tx, 0) var(--ty, 0); transition-property: translate, background, color, border-color, transform, opacity; transition-duration: .25s; transition-timing-function: cubic-bezier(.2, .8, .2, 1); }
+}
+.glow, .ring { position: fixed; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity .4s; will-change: translate; }
+.glow { z-index: 1; width: 44rem; height: 44rem; margin: -22rem 0 0 -22rem; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in oklab, var(--accent) 7%, transparent), transparent); }
+.ring { z-index: 70; width: 2.2rem; height: 2.2rem; margin: -1.1rem 0 0 -1.1rem; border-radius: 50%; border: 1px solid #fff; mix-blend-mode: difference; transition: opacity .4s, scale .3s cubic-bezier(.2, .8, .2, 1), background .3s, border-radius .3s; }
+.ring.on { scale: 1.9; background: #fff; border-color: transparent; } .ring.text { scale: 1; border-radius: .2rem; background: transparent; border-color: #fff; opacity: .5; } .ring.down { scale: .7; } .ring.on.down { scale: 1.5; }
+:root.pointer .glow, :root.pointer .ring { opacity: 1; } :root.pointer .ring.text { opacity: .5; }
+@media print { .glow, .ring { display: none; } }
