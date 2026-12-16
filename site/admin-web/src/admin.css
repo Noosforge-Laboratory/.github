@@ -1,5 +1,5 @@
-:root { color-scheme: light; --paper: #f4fbf7; --side: #e6f6ed; --ink: #0b2a22; --soft: #456a5f; --violet: #0a7d45; --on: #fff; --red: #b3243c; --green: #0a7d45; --edge: #b9dccb; --field: #fff; --logo: url(/img/logo-ink.webp); --display: "Space Grotesk", "Be Vietnam Pro", sans-serif; --mono: "JetBrains Mono", "NF Draw", ui-monospace, monospace; }
-@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --paper: #07151a; --side: #0b1d22; --ink: #eafff3; --soft: #93b3ab; --violet: #66ff9e; --on: #05231a; --red: #ff8a8e; --green: #66ff9e; --edge: #7dffb03d; --field: #0d2127; --logo: url(/img/logo-chalk.webp); } }
+:root { color-scheme: light; --paper: #ffffff; --side: #f4f4f4; --ink: #0a0a0a; --soft: #4d4d4d; --violet: #0a0a0a; --on: #fff; --red: #b3243c; --green: #0a0a0a; --edge: #00000038; --field: #fff; --logo: url(/img/logo-ink.webp); --display: "Space Grotesk", "Be Vietnam Pro", sans-serif; --mono: "JetBrains Mono", "NF Draw", ui-monospace, monospace; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --paper: #0a0a0a; --side: #141414; --ink: #fafafa; --soft: #a8a8a8; --violet: #ffffff; --on: #0a0a0a; --red: #ff8a8e; --green: #ffffff; --edge: #ffffff38; --field: #141414; --logo: url(/img/logo-chalk.webp); } }
 * { box-sizing: border-box; margin: 0; }
 body { background: var(--paper); color: var(--ink); font: 400 1rem/1.6 "Be Vietnam Pro", sans-serif; }
 ::selection { background: var(--violet); color: var(--on); }

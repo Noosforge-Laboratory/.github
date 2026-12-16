@@ -1,8 +1,8 @@
-/* Noosforge v3 — a security lab's console: deep teal, signal green, light grotesk display, mono interface labels. */
+/* Noosforge v3 — a lab's console in black and white: light grotesk display, mono interface labels. */
 :root {
   color-scheme: dark;
-  --bg: #07151a; --bg-2: #0d2127; --ink: #eafff3; --soft: #93b3ab; --faint: #5f807a;
-  --line: #7dffb01c; --line-2: #7dffb03d; --accent: #66ff9e; --on-accent: #05231a; --hot: #ff5d62;
+  --bg: #0a0a0a; --bg-2: #141414; --ink: #fafafa; --soft: #a8a8a8; --faint: #7a7a7a;
+  --line: #ffffff1c; --line-2: #ffffff38; --accent: #ffffff; --on-accent: #0a0a0a; --hot: #ff5d62;
   --logo: url(/img/logo-chalk.webp);
   --maxw: 82rem; --pad: clamp(1.25rem, 4vw, 3rem);
   --display: "Space Grotesk", "Be Vietnam Pro", system-ui, sans-serif;
@@ -10,8 +10,8 @@
 }
 :root[data-theme=light] {
   color-scheme: light;
-  --bg: #e9fbf0; --bg-2: #f8fffa; --ink: #0a2a24; --soft: #3d6158; --faint: #6c8d84;
-  --line: #0a2a2417; --line-2: #0a2a2433; --accent: #0a8f4f; --on-accent: #f4fff8; --hot: #c7343a;
+  --bg: #ffffff; --bg-2: #f4f4f4; --ink: #0a0a0a; --soft: #4d4d4d; --faint: #707070;
+  --line: #0000001a; --line-2: #00000038; --accent: #0a0a0a; --on-accent: #ffffff; --hot: #c7343a;
   --logo: url(/img/logo-ink.webp);
 }
 * { box-sizing: border-box; margin: 0; }

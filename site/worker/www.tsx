@@ -154,7 +154,7 @@ async function Page(c: Context<E>, { l, path, title, desc, image, article, s: gi
       <link rel="alternate" type="application/rss+xml" title="Noosforge" href={`/${l}/rss.xml`} />
       <meta property="og:title" content={title ?? 'Noosforge Laboratory'} /><meta property="og:description" content={desc} /><meta property="og:type" content={article ? 'article' : 'website'} />
       <meta property="og:image" content={img} /><meta property="og:url" content={`${base}/${l}${path}`} /><meta name="twitter:card" content="summary_large_image" />
-      <link rel="icon" href="/favicon.ico" sizes="48x48" /><link rel="icon" type="image/png" sizes="192x192" href="/img/icon-192.png" /><link rel="apple-touch-icon" href="/img/apple-touch-icon.png" /><meta name="theme-color" content="#07151a" /><link rel="stylesheet" href="/assets/fonts.css" /><link rel="stylesheet" href="/assets/site.css" />
+      <link rel="icon" href="/favicon.ico" sizes="48x48" /><link rel="icon" type="image/png" sizes="192x192" href="/img/icon-192.png" /><link rel="apple-touch-icon" href="/img/apple-touch-icon.png" /><meta name="theme-color" content="#0a0a0a" /><link rel="stylesheet" href="/assets/fonts.css" /><link rel="stylesheet" href="/assets/site.css" />
       <script src="/assets/site.js"></script>
     </head>
     <body>
