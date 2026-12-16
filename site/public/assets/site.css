@@ -83,7 +83,7 @@ section > h2 { font-size: clamp(1.7rem, 3.4vw, 2.3rem); margin-bottom: 1.75rem; 
 .posts time { color: var(--soft); padding-top: .2rem; } .posts h3 { font-size: 1.35rem; } .posts h3 a { color: inherit; text-decoration-color: var(--edge); } .posts p { color: var(--soft); max-width: 42rem; }
 .people { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); gap: 2.5rem; }
 .people li { display: grid; grid-template-columns: 6rem minmax(0, 1fr); gap: 1.25rem; } .people li > div:only-child { grid-column: 1/-1; }
-.people img { border-radius: 50%; width: 6rem; height: 6rem; } .people h2 { font-size: 1.3rem; } .people .role { color: var(--soft); font-weight: 600; }
+.people img { border-radius: 50%; width: 6rem; height: 6rem; } .people h2 { font-size: 1.3rem; } .people .role { color: var(--violet); font-weight: 600; } .people .focus { color: var(--soft); font-size: .95rem; margin-top: .1rem; }
 .steps { counter-reset: s; list-style: none; padding: 0; max-width: 42rem; } .steps li { counter-increment: s; position: relative; padding: 0 0 1.75rem 4rem; }
 .steps li::before { content: counter(s); position: absolute; left: 0; top: -.35rem; font: 700 2.3rem/1.3 "Playpen Sans", sans-serif; color: var(--red); } .steps :is(h2, h3) { font-size: 1.35rem; }
 .actions + p { margin-top: 1.5rem; }

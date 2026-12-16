@@ -109,9 +109,9 @@ for (const p of ['members', 'projects', 'settings', 'audit']) { app.use(`/api/${
 
 app.get('/api/members', async (c) => c.json((await c.env.DB.prepare('SELECT * FROM members ORDER BY in_org DESC, position, login').all<Member>()).results));
 app.put('/api/members/:id', async (c) => {
-  const m = z.object({ name: text(100), role_vi: text(100), role_en: text(100), bio_vi: text(600), bio_en: text(600), link: url, visible: z.boolean(), position: z.number().int().min(0).max(9999) }).parse(await c.req.json());
-  const r = await c.env.DB.prepare('UPDATE members SET name=?, role_vi=?, role_en=?, bio_vi=?, bio_en=?, link=?, visible=?, position=? WHERE github_id=? AND (in_org=1 OR ?=0)')
-    .bind(m.name, m.role_vi, m.role_en, m.bio_vi, m.bio_en, m.link, +m.visible, m.position, Number(c.req.param('id')), +m.visible).run();
+  const m = z.object({ name: text(100), role_vi: text(100), role_en: text(100), focus_vi: text(160), focus_en: text(160), bio_vi: text(600), bio_en: text(600), link: url, visible: z.boolean(), position: z.number().int().min(0).max(9999) }).parse(await c.req.json());
+  const r = await c.env.DB.prepare('UPDATE members SET name=?, role_vi=?, role_en=?, focus_vi=?, focus_en=?, bio_vi=?, bio_en=?, link=?, visible=?, position=? WHERE github_id=? AND (in_org=1 OR ?=0)')
+    .bind(m.name, m.role_vi, m.role_en, m.focus_vi, m.focus_en, m.bio_vi, m.bio_en, m.link, +m.visible, m.position, Number(c.req.param('id')), +m.visible).run();
   if (!r.meta.changes) return c.json({ error: 'not_found' }, 404);
   await audit(c, 'member.update', m.name);
   return c.json({ ok: true });

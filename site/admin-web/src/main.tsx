@@ -8,7 +8,7 @@ type Me = { user: User; csrf: string; publicUrl: string; org: string };
 type Status = 'draft' | 'review' | 'published';
 type Row = { id: string; slug: string; title_vi: string; title_en: string; status: Status; author: string; updated_at: string };
 type Post = { slug: string; title_vi: string; title_en: string; excerpt_vi: string; excerpt_en: string; body_vi: string; body_en: string; cover: string; tags: string[]; status: Status; version: number; can_edit: boolean; published_at?: string | null };
-type Member = { github_id: number; login: string; avatar: string; name: string; role_vi: string; role_en: string; bio_vi: string; bio_en: string; link: string; visible: number | boolean; in_org: number; position: number };
+type Member = { github_id: number; login: string; avatar: string; name: string; role_vi: string; role_en: string; focus_vi: string; focus_en: string; bio_vi: string; bio_en: string; link: string; visible: number | boolean; in_org: number; position: number };
 type Project = { id: string; name: string; summary_vi: string; summary_en: string; image: string; repo: string; site: string; visible: number | boolean; position: number };
 
 const STATUS: Record<Status, string> = { draft: 'Bản nháp', review: 'Chờ duyệt', published: 'Đã xuất bản' };
@@ -137,6 +137,7 @@ function Members({ me }: { me: Me }) {
       {open === m.github_id && <Edit item={{ ...m, visible: !!m.visible }} path={`/members/${m.github_id}`} done={() => { setOpen(undefined); load(); }}>{(v, set) => <><div className="two">
         <Field label="Tên hiển thị" value={v.name} onChange={str(set('name'))} max={100} /><Field label="Link cá nhân" value={v.link} onChange={str(set('link'))} hint="Bắt đầu bằng https://" />
         <Field label="Vai trò (tiếng Việt)" value={v.role_vi} onChange={str(set('role_vi'))} max={100} /><Field label="Vai trò (tiếng Anh)" value={v.role_en} onChange={str(set('role_en'))} max={100} />
+        <Field label="Lĩnh vực / đang xây (tiếng Việt)" hint="Một dòng ngắn, ví dụ: Rust, hệ phân tán." value={v.focus_vi} onChange={str(set('focus_vi'))} max={160} /><Field label="Lĩnh vực / đang xây (tiếng Anh)" hint="One short line, e.g. Rust, distributed systems." value={v.focus_en} onChange={str(set('focus_en'))} max={160} />
         <Field label="Giới thiệu (tiếng Việt)" value={v.bio_vi} onChange={str(set('bio_vi'))} area max={600} /><Field label="Giới thiệu (tiếng Anh)" value={v.bio_en} onChange={str(set('bio_en'))} area max={600} />
         <Order value={v.position} onChange={set('position') as unknown as (n: number) => void} /></div><Check label="Hiện trên website" value={v.visible} onChange={set('visible') as unknown as (b: boolean) => void} /></>}</Edit>}</li>)}</ul></>;
 }

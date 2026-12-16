@@ -12,7 +12,7 @@ export type Post = {
 };
 export type Member = {
   github_id: number; login: string; avatar: string; name: string; role_vi: string; role_en: string;
-  bio_vi: string; bio_en: string; link: string; visible: number; in_org: number; position: number;
+  focus_vi: string; focus_en: string; bio_vi: string; bio_en: string; link: string; visible: number; in_org: number; position: number;
 };
 export type Project = {
   id: string; name: string; summary_vi: string; summary_en: string; image: string; repo: string; site: string;

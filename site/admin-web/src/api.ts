@@ -6,7 +6,7 @@ const MSG: Record<string, string> = {
   conflict: 'Nội dung đã được thay đổi ở nơi khác. Hãy sao chép phần bạn vừa viết, tải lại trang rồi thử lại.', not_found: 'Không tìm thấy nội dung này.',
   too_large: 'File quá lớn. Ảnh tối đa 1 MB.', not_image: 'Chỉ nhận ảnh PNG, JPEG hoặc WebP.', quota: 'Bạn đã dùng hết 50 MB dung lượng ảnh.', server: 'Máy chủ gặp lỗi. Hãy thử lại sau ít phút.',
 };
-const FIELD: Record<string, string> = { slug: 'đường dẫn (chỉ chữ thường không dấu, số và dấu gạch ngang)', title_vi: 'tiêu đề', cover: 'ảnh bìa', tags: 'thẻ', image: 'ảnh', repo: 'link mã nguồn (cần https://)', site: 'link trang web (cần https://)', link: 'link cá nhân (cần https://)', name: 'tên', id: 'mã dự án', email: 'email', form_url: 'link Google Form (cần https://)', facebook_url: 'link Facebook (cần https://)', location_vi: 'địa điểm', location_en: 'địa điểm' };
+const FIELD: Record<string, string> = { slug: 'đường dẫn (chỉ chữ thường không dấu, số và dấu gạch ngang)', title_vi: 'tiêu đề', cover: 'ảnh bìa', tags: 'thẻ', image: 'ảnh', repo: 'link mã nguồn (cần https://)', site: 'link trang web (cần https://)', link: 'link cá nhân (cần https://)', name: 'tên', id: 'mã dự án', email: 'email', form_url: 'link Google Form (cần https://)', facebook_url: 'link Facebook (cần https://)', location_vi: 'địa điểm', location_en: 'địa điểm', focus_vi: 'lĩnh vực', focus_en: 'lĩnh vực' };
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const raw = body instanceof Blob;
   let r: Response;

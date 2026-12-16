@@ -163,7 +163,7 @@ site.get('/posts/:slug', async (c) => {
 site.get('/members', async (c) => {
   const l = lang(c), t = T[l], m = (await c.env.DB.prepare('SELECT * FROM members WHERE visible=1 AND in_org=1 ORDER BY position, name').all<Member>()).results;
   return Page(c, { l, path: '/members', title: t.members, desc: t.memDesc, children: <><Head h={t.members} p={t.memDesc} /><section class="wrap">{m.length ? <ul class="people">{m.map((x) => <li>
-    {x.avatar && <img src={x.avatar} alt="" width="96" height="96" loading="lazy" />}<div><h2>{x.name || x.login}</h2>{pick(x, 'role', l) && <p class="role">{pick(x, 'role', l)}</p>}<p>{pick(x, 'bio', l)}</p>
+    {x.avatar && <img src={x.avatar} alt="" width="96" height="96" loading="lazy" />}<div><h2>{x.name || x.login}</h2>{pick(x, 'role', l) && <p class="role">{pick(x, 'role', l)}</p>}{pick(x, 'focus', l) && <p class="focus">{pick(x, 'focus', l)}</p>}<p>{pick(x, 'bio', l)}</p>
       <p class="links"><a href={`https://github.com/${x.login}`}>@{x.login}</a>{x.link && <a href={x.link}>{t.profile}</a>}</p></div></li>)}</ul> : <p class="empty">{t.noMembers}</p>}</section></> });
 });
 site.get('/join', async (c) => {
