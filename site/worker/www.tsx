@@ -132,7 +132,7 @@ const lang = (c: Context<E>) => c.req.param('lang') as Lang;
 site.get('/', async (c) => {
   const l = lang(c), t = T[l], [s, pr, po] = await Promise.all([settings(c.env.DB), projects(c), posts(c, 4)]);
   return Page(c, { l, path: '', desc: pick(s, 'intro', l), children: <>
-    <section class="hero"><div class="glow" aria-hidden="true"></div><div class="mark" aria-hidden="true"></div><div class="wrap"><div class="inner reveal">
+    <section class="hero"><div class="glow" aria-hidden="true"></div><div class="mark" aria-hidden="true"></div><div class="wrap"><div class="inner">
       <p class="eyebrow">{t.lab}</p><h1>{pick(s, 'motto', l)}</h1><p class="lead">{pick(s, 'intro', l)}</p>
       <p class="actions"><a class="button" href={`/${l}/projects`}>{t.seeProjects}</a><a class="button ghost" href={`/${l}/about`}>{t.about}</a></p>
     </div></div></section>
