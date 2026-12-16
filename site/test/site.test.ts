@@ -292,4 +292,16 @@ describe('team, policies and documentation pages', () => {
     expect(await (await page('/vi/projects/noosync')).text()).toContain('Ra mắt bản mới');
     expect((await (await call(as('an'), 'GET', '/api/project-names')).json<{ id: string }[]>()).some((x) => x.id === 'noosync')).toBe(true);
   });
+  it('shows what a hand-added member studies and their GitHub account', async () => {
+    const { id } = await (await call(as('boss'), 'POST', '/api/members', { name: 'Lê Văn Mẫu' })).json<{ id: number }>();
+    const base = { name: 'Lê Văn Mẫu', role_vi: '', role_en: '', focus_vi: '', focus_en: '', bio_vi: '', bio_en: '', link: '', photo: '', email: '', website: '', facebook: '', linkedin: '', visible: true, position: 5 };
+    expect((await call(as('boss'), 'PUT', `/api/members/${id}`, { ...base, github: 'https://github.com/mau' })).status).toBe(400); // a user name, not a link
+    expect((await call(as('boss'), 'PUT', `/api/members/${id}`, { ...base, github: 'le-van-mau', major_vi: 'An toàn thông tin', major_en: 'Information Security', school_vi: 'Đại học Mẫu', school_en: 'Example University', class_of: '2027' })).status).toBe(200);
+    const vi = await (await page('/vi/members')).text(), en = await (await page('/en/members')).text();
+    expect(vi).toContain('An toàn thông tin');
+    expect(vi).toContain('Đại học Mẫu');
+    expect(vi).toContain('href="https://github.com/le-van-mau"');
+    expect(vi).toContain('src="https://github.com/le-van-mau.png?size=240"');
+    expect(en).toMatch(/<dt>Class of<\/dt><dd>2027<\/dd>/);
+  });
 });

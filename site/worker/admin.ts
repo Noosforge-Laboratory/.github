@@ -117,7 +117,11 @@ app.get('/api/overview', async (c) => c.json(await c.env.DB.prepare(`SELECT
   (SELECT COUNT(*) FROM posts WHERE status='draft') AS drafts, (SELECT COUNT(*) FROM members WHERE in_org=1 AND visible=0) AS hidden`).first()));
 
 /* Members: synced from GitHub (positive id) or added by hand (negative id, no sign-in). */
-const MemberIn = z.object({ name: text(100), role_vi: text(100), role_en: text(100), focus_vi: text(160), focus_en: text(160), bio_vi: text(600), bio_en: text(600), link: url, photo: url, email: z.union([z.literal(''), z.email().max(200)]), website: url, facebook: url, linkedin: url, visible: z.boolean(), position: z.number().int().min(0).max(9999) });
+const MemberIn = z.object({ name: text(100), role_vi: text(100), role_en: text(100), focus_vi: text(160), focus_en: text(160), bio_vi: text(600), bio_en: text(600), link: url, photo: url, email: z.union([z.literal(''), z.email().max(200)]), website: url, facebook: url, linkedin: url,
+  // A GitHub user name, typed by hand for people who are not synced from the organisation.
+  github: z.string().trim().regex(/^(?:[a-zA-Z\d](?:[a-zA-Z\d]|-(?=[a-zA-Z\d])){0,38})?$/).default(''),
+  major_vi: text(120).default(''), major_en: text(120).default(''), school_vi: text(160).default(''), school_en: text(160).default(''), class_of: text(20).default(''),
+  visible: z.boolean(), position: z.number().int().min(0).max(9999) });
 app.get('/api/members', async (c) => c.json((await c.env.DB.prepare('SELECT * FROM members ORDER BY in_org DESC, position, name, login').all<Member>()).results));
 app.post('/api/members', async (c) => {
   const { name } = z.object({ name: text(100).trim().min(1) }).parse(await c.req.json());
@@ -129,8 +133,8 @@ app.post('/api/members', async (c) => {
 });
 app.put('/api/members/:id', async (c) => {
   const m = MemberIn.parse(await c.req.json());
-  const r = await c.env.DB.prepare('UPDATE members SET name=?, role_vi=?, role_en=?, focus_vi=?, focus_en=?, bio_vi=?, bio_en=?, link=?, photo=?, email=?, website=?, facebook=?, linkedin=?, visible=?, position=? WHERE github_id=? AND (in_org=1 OR ?=0)')
-    .bind(m.name, m.role_vi, m.role_en, m.focus_vi, m.focus_en, m.bio_vi, m.bio_en, m.link, m.photo, m.email, m.website, m.facebook, m.linkedin, +m.visible, m.position, Number(c.req.param('id')), +m.visible).run();
+  const r = await c.env.DB.prepare('UPDATE members SET name=?, role_vi=?, role_en=?, focus_vi=?, focus_en=?, bio_vi=?, bio_en=?, link=?, photo=?, email=?, website=?, facebook=?, linkedin=?, github=CASE WHEN github_id < 0 THEN ? ELSE \'\' END, major_vi=?, major_en=?, school_vi=?, school_en=?, class_of=?, visible=?, position=? WHERE github_id=? AND (in_org=1 OR ?=0)')
+    .bind(m.name, m.role_vi, m.role_en, m.focus_vi, m.focus_en, m.bio_vi, m.bio_en, m.link, m.photo, m.email, m.website, m.facebook, m.linkedin, m.github, m.major_vi, m.major_en, m.school_vi, m.school_en, m.class_of, +m.visible, m.position, Number(c.req.param('id')), +m.visible).run();
   if (!r.meta.changes) return c.json({ error: 'not_found' }, 404);
   await audit(c, 'member.update', m.name);
   return c.json({ ok: true });

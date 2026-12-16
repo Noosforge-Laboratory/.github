@@ -353,3 +353,5 @@ html { font-synthesis-weight: none; }
 @media (prefers-reduced-motion: no-preference) { .ticker p { animation: ticker 38s linear infinite; } .ticker:hover p { animation-play-state: paused; } @keyframes ticker { to { transform: translateX(-50%); } } }
 @media (max-width: 62rem) { .steps.four { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 56rem) { .news li { grid-template-columns: minmax(0, 1fr); gap: .8rem; } .news .when { display: flex; align-items: center; gap: .8rem; } .news .go { display: none; } .blocks, .steps.three, .steps.four { grid-template-columns: minmax(0, 1fr); } .flash { font-size: .76rem; } }
+.people .study { display: grid; gap: .35rem; margin-top: .9rem; padding-top: .9rem; border-top: 1px dashed var(--line-2); } .people .study div { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: .75rem; align-items: baseline; }
+.people .study dt { font: 500 .68rem/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); } .people .study dd { margin: 0; font-size: .92rem; color: var(--soft); }

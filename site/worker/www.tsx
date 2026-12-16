@@ -78,7 +78,7 @@ const U = {
     partnerCta: 'Đề xuất hợp tác',
     policies: 'Chính sách', siteCol: 'Website', updated: 'Cập nhật', toc: 'Trong trang này', min: 'phút đọc', prev: 'Bài trước', next: 'Bài sau', related: 'Đọc tiếp',
     handbook: 'Sổ tay bảo mật', handbookP: 'Quy trình, lớp lỗi thường gặp và cách sửa, viết thành từng chương để đọc theo thứ tự.', notes: 'Ghi chép của lab', notesP: 'Vì sao chúng tôi làm việc này, và làm như thế nào.',
-    team: 'Đội ngũ', teamH: 'Những người làm nên Noosforge', allMembers: 'Tất cả thành viên', worksOn: 'Dự án',
+    team: 'Đội ngũ', teamH: 'Những người làm nên Noosforge', allMembers: 'Tất cả thành viên', worksOn: 'Dự án', major: 'Ngành học', school: 'Trường', classOf: 'Khoá',
     gallery: 'Hình ảnh', process: 'Cách chúng tôi xây', contributors: 'Người tham gia', stack: 'Công nghệ', status: 'Trạng thái', writing: 'Bài viết liên quan',
     statusL: { active: 'Đang phát triển', prototype: 'Bản thử nghiệm', research: 'Nghiên cứu', paused: 'Tạm dừng' } as Record<string, string>,
     names: { privacy: 'Bảo mật thông tin', disclosure: 'Tiếp nhận lỗ hổng', conduct: 'Quy tắc ứng xử', terms: 'Điều khoản sử dụng' },
@@ -97,7 +97,7 @@ const U = {
     partnerCta: 'Propose a partnership',
     policies: 'Policies', siteCol: 'Site', updated: 'Updated', toc: 'On this page', min: 'min read', prev: 'Previous', next: 'Next', related: 'Keep reading',
     handbook: 'Security handbook', handbookP: 'Process, common classes of flaw and their fixes, written as chapters to read in order.', notes: 'Lab notes', notesP: 'Why we do this work, and how.',
-    team: 'Team', teamH: 'The people who make Noosforge', allMembers: 'All members', worksOn: 'Projects',
+    team: 'Team', teamH: 'The people who make Noosforge', allMembers: 'All members', worksOn: 'Projects', major: 'Major', school: 'University', classOf: 'Class of',
     gallery: 'Screenshots', process: 'How we build it', contributors: 'Contributors', stack: 'Stack', status: 'Status', writing: 'Related writing',
     statusL: { active: 'Active', prototype: 'Prototype', research: 'Research', paused: 'Paused' } as Record<string, string>,
     names: { privacy: 'Privacy', disclosure: 'Vulnerability disclosure', conduct: 'Code of conduct', terms: 'Terms of use' },
@@ -190,7 +190,9 @@ const tagsOf = (p: Post): string[] => { try { const v: unknown = JSON.parse(p.ta
 const minutes = (p: Listed, l: Lang) => Math.max(1, Math.round((p[`len_${l}`] || p[`len_${other(l)}`]) / 1000));
 const PostRow = ({ p, l }: { p: Listed; l: Lang }) => <li class="reveal">{p.cover && <span class="shot"><img src={p.cover} alt="" loading="lazy" width="1200" height="600" /></span>}<time datetime={p.published_at!}>{p.kind !== 'article' && <b>{K[l].kind[p.kind]} · </b>}{date(p.published_at!, l)} · {minutes(p, l)} {U[l].min}</time><h3><a href={`/${l}/posts/${p.slug}`}>{pick(p, 'title', l)}</a></h3><p>{pick(p, 'excerpt', l)}</p></li>;
 const initials = (n: string) => { const w = n.trim().split(/\s+/); return ((w[0]?.[0] ?? '') + (w.length > 1 ? w[w.length - 1]![0] : '')).toUpperCase(); };
-const Face = ({ m, size = 96 }: { m: Member; size?: number }) => { const src = m.photo || m.avatar; return src ? <img class="face" src={src} alt="" width={size} height={size} loading="lazy" /> : <span class="face" aria-hidden="true">{initials(m.name || m.login)}</span>; };
+/** The GitHub account: the synced login, or the one typed by hand. */
+const gh = (m: Member) => m.login || m.github;
+const Face = ({ m, size = 96 }: { m: Member; size?: number }) => { const src = m.photo || m.avatar || (m.github ? `https://github.com/${m.github}.png?size=240` : ''); return src ? <img class="face" src={src} alt="" width={size} height={size} loading="lazy" /> : <span class="face" aria-hidden="true">{initials(m.name || m.login)}</span>; };
 const anchor = (m: Member) => `m-${String(m.github_id).replace('-', 'n')}`;
 const MemberCard = ({ m, l, role }: { m: Member; l: Lang; role?: string }) => <li class="reveal"><a href={`/${l}/members#${anchor(m)}`}><Face m={m} size={72} /><span><b>{m.name || m.login}</b>{(role || pick(m, 'role', l)) && <small>{role || pick(m, 'role', l)}</small>}</span></a></li>;
 const people = async (c: Context<E>) => (await c.env.DB.prepare('SELECT * FROM members WHERE visible=1 AND in_org=1 ORDER BY position, name').all<Member>()).results;
@@ -367,8 +369,9 @@ site.get('/members', async (c) => {
   return Page(c, { l, path: '/members', title: t.members, desc: t.memDesc, children: <><Head h={t.members} p={t.memDesc} at="members" /><section class="wrap">{m.length ? <ul class="people">{m.map((x) => {
     const mine = on.results.filter((r) => r.member_id === x.github_id);
     return <li id={anchor(x)} class="reveal"><Face m={x} size={120} /><div><h2>{x.name || x.login}</h2>{pick(x, 'role', l) && <p class="role">{pick(x, 'role', l)}</p>}{pick(x, 'focus', l) && <p class="focus">{pick(x, 'focus', l)}</p>}{pick(x, 'bio', l) && <p>{pick(x, 'bio', l)}</p>}
+      {(pick(x, 'major', l) || pick(x, 'school', l) || x.class_of) && <dl class="study">{pick(x, 'major', l) && <div><dt>{u.major}</dt><dd>{pick(x, 'major', l)}</dd></div>}{pick(x, 'school', l) && <div><dt>{u.school}</dt><dd>{pick(x, 'school', l)}</dd></div>}{x.class_of && <div><dt>{u.classOf}</dt><dd>{x.class_of}</dd></div>}</dl>}
       {mine.length > 0 && <p class="on"><span>{u.worksOn}</span>{mine.map((r) => <a href={`/${l}/projects/${r.id}`}>{r.name}</a>)}</p>}
-      <p class="links">{x.login && <a href={`https://github.com/${x.login}`}>GitHub</a>}{x.website && <a href={x.website} rel="noopener">{host(x.website)}</a>}{x.email && <a href={`mailto:${x.email}`}>{x.email}</a>}{x.linkedin && <a href={x.linkedin} rel="noopener">LinkedIn</a>}{x.facebook && <a href={x.facebook} rel="noopener">Facebook</a>}{x.link && <a href={x.link} rel="noopener">{t.profile}</a>}</p></div></li>;
+      <p class="links">{gh(x) && <a href={`https://github.com/${gh(x)}`} rel="noopener">GitHub</a>}{x.website && <a href={x.website} rel="noopener">{host(x.website)}</a>}{x.email && <a href={`mailto:${x.email}`}>{x.email}</a>}{x.linkedin && <a href={x.linkedin} rel="noopener">LinkedIn</a>}{x.facebook && <a href={x.facebook} rel="noopener">Facebook</a>}{x.link && <a href={x.link} rel="noopener">{t.profile}</a>}</p></div></li>;
   })}</ul> : <p class="empty">{t.noMembers}</p>}</section></> });
 });
 site.get('/join', async (c) => {
