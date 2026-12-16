@@ -1,0 +1,12 @@
+name: Bug report / Báo lỗi
+description: Something does not work / Có gì đó không hoạt động
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: What happened? / Chuyện gì đã xảy ra?, description: "Include the steps to repeat it. / Kèm các bước để lặp lại lỗi." }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What did you expect? / Bạn mong đợi điều gì? }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Version and system / Phiên bản và hệ điều hành }

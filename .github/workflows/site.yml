@@ -1,0 +1,43 @@
+name: Website
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", ".github/workflows/site.yml"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    name: Website tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults: { run: { working-directory: site } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm, cache-dependency-path: site/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build:admin
+  deploy:
+    name: Deploy
+    needs: test
+    # Runs only on main, and only once the Cloudflare account is configured.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_ACCOUNT_ID != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production
+    concurrency: { group: deploy-site, cancel-in-progress: false }
+    defaults: { run: { working-directory: site } }
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm, cache-dependency-path: site/package-lock.json }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:admin
+      - run: npm run db:migrate && npx wrangler deploy -c wrangler.www.jsonc && npx wrangler deploy -c wrangler.admin.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

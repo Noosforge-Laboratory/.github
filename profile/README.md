@@ -7,19 +7,23 @@
 
 # Noosforge Laboratory
 
-**Security, payments and device tools, built in the open.**
+**Where young people learn by building.**
 
-Bảo mật, thanh toán và công cụ cho thiết bị của bạn.
+**English** · [Tiếng Việt](https://github.com/Noosforge-Laboratory/.github/blob/main/profile/README.vi.md)
 
 </div>
 
-## Projects · Dự án
+Noosforge is a place for young people to learn and grow through real projects, AI and technology. Pick a project, build it with others, then share what you learned.
 
-| Project | What it does | Dự án làm gì |
-| :-- | :-- | :-- |
-| [**NoosPire**](https://github.com/Noosforge-Laboratory/noospire) | Self-hosted security intelligence, asset monitoring and evidence-based remediation | Nền tảng tự vận hành để theo dõi tài sản và đánh giá bảo mật |
-| [**NoosGuard**](https://github.com/Noosforge-Laboratory/noosguard) · [site](https://site.noosguard.workers.dev) | Explainable payment-fraud checks that run before the money moves | Chặn gian lận thanh toán trước khi tiền rời ví |
-| [**NooSync**](https://github.com/Noosforge-Laboratory/noosync) | Rust workspace that finds, pairs and moves files between your own computers | Kết nối và chuyển file an toàn giữa các máy của bạn |
-| [**Amazoo**](https://github.com/Noosforge-Laboratory/amazoo) | Full-stack demo store, used as NoosGuard's sandbox merchant | Cửa hàng demo, nơi thử nghiệm tích hợp NoosGuard |
+## Projects
 
-These projects are under active development. Each README lists what works today.
+<table>
+<tr><td width="50%" valign="top"><a href="https://github.com/Noosforge-Laboratory/noosguard"><img src="https://raw.githubusercontent.com/Noosforge-Laboratory/.github/main/profile/assets/noosguard.jpg" alt="NoosGuard"></a><br><b><a href="https://github.com/Noosforge-Laboratory/noosguard">NoosGuard</a></b><br>Stops payment fraud before the money moves, and explains why.</td><td width="50%" valign="top"><a href="https://github.com/Noosforge-Laboratory/noosync"><img src="https://raw.githubusercontent.com/Noosforge-Laboratory/.github/main/profile/assets/noosync.jpg" alt="NooSync"></a><br><b><a href="https://github.com/Noosforge-Laboratory/noosync">NooSync</a></b><br>Pairs your own computers and moves files between them, end-to-end encrypted.</td></tr>
+<tr><td width="50%" valign="top"><a href="https://github.com/Noosforge-Laboratory/nooscompute"><img src="https://raw.githubusercontent.com/Noosforge-Laboratory/.github/main/profile/assets/nooscompute.jpg" alt="NoosCompute"></a><br><b><a href="https://github.com/Noosforge-Laboratory/nooscompute">NoosCompute</a></b><br>Brings GPUs from Kaggle, Colab and your own machine into one place.</td><td width="50%" valign="top"><a href="https://github.com/Noosforge-Laboratory/amazoo"><img src="https://raw.githubusercontent.com/Noosforge-Laboratory/.github/main/profile/assets/amazoo.jpg" alt="Amazoo"></a><br><b><a href="https://github.com/Noosforge-Laboratory/amazoo">Amazoo</a></b><br>A complete demo store where NoosGuard is tried out.</td></tr>
+</table>
+
+We also build **NoosPire**, which tracks digital assets and assesses their security from evidence. Its source is currently private.
+
+## Join
+
+Start small: fix a typo, report a bug, or ask a question. Read the [contributing guide](https://github.com/Noosforge-Laboratory/.github/blob/main/CONTRIBUTING.md).

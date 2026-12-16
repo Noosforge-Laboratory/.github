@@ -1,0 +1,20 @@
+export type Env = {
+  DB: D1Database; PUBLIC_URL: string; GITHUB_ORG: string;
+  GITHUB_CLIENT_ID?: string; GITHUB_CLIENT_SECRET?: string; DEV_LOGIN?: string;
+};
+export type Role = 'admin' | 'member';
+export type User = { id: number; login: string; name: string; avatar: string; role: Role };
+export type Status = 'draft' | 'review' | 'published';
+export type Post = {
+  id: string; slug: string; title_vi: string; title_en: string; excerpt_vi: string; excerpt_en: string;
+  body_vi: string; body_en: string; cover: string; tags: string; status: Status; author_id: number; version: number;
+  created_at: string; updated_at: string; published_at: string | null; author?: string;
+};
+export type Member = {
+  github_id: number; login: string; avatar: string; name: string; role_vi: string; role_en: string;
+  bio_vi: string; bio_en: string; link: string; visible: number; in_org: number; position: number;
+};
+export type Project = {
+  id: string; name: string; summary_vi: string; summary_en: string; image: string; repo: string; site: string;
+  visible: number; position: number;
+};

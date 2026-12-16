@@ -1,0 +1,6 @@
+name: Idea or question / Ý tưởng hoặc câu hỏi
+description: Suggest something or ask for help / Đề xuất hoặc hỏi bất cứ điều gì
+body:
+  - type: textarea
+    attributes: { label: Your idea or question / Ý tưởng hoặc câu hỏi của bạn }
+    validations: { required: true }
