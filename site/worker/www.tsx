@@ -64,6 +64,9 @@ const other = (l: Lang): Lang => (l === 'vi' ? 'en' : 'vi');
 const pick = (o: object, f: string, l: Lang) => { const r = o as Record<string, string>; return r[`${f}_${l}`] || r[`${f}_${other(l)}`] || ''; };
 const date = (iso: string, l: Lang) => new Intl.DateTimeFormat(l === 'vi' ? 'vi-VN' : 'en-GB', { dateStyle: 'long', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(iso));
 const settings = async (db: D1Database): Promise<Settings> => Object.fromEntries((await db.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()).results.map((r) => [r.key, r.value]));
+const ASCII_LOGO = "█▄  █ ▄▀▀▀▄ ▄▀▀▀▄ ▄▀▀▀▀ █▀▀▀▀ ▄▀▀▀▄ █▀▀▀▄ ▄▀▀▀▄ █▀▀▀▀\n█ ▀▄█ █   █ █   █ ▀▄▄▄  █▄▄▄  █   █ █▄▄▄▀ █ ▄▄▄ █▄▄▄\n█   █ █   █ █   █     █ █     █   █ █ ▀▄  █   █ █\n▀   ▀  ▀▀▀   ▀▀▀  ▀▀▀▀  ▀      ▀▀▀  ▀   ▀  ▀▀▀  ▀▀▀▀▀";
+const ASCII_LOOP = " ┌──────────────┐    ┌──────────────┐    ┌──────────────┐    ┌──────────────┐\n │ 01           │    │ 02           │    │ 03           │    │ 04           │\n │ PICK         │───▶│ BUILD        │───▶│ REVIEW       │───▶│ SHIP         │\n │ a small task │    │ in the open  │    │ learn why    │    │ + tell how   │\n └──────────────┘    └──────────────┘    └──────────────┘    └───────┬──────┘\n         ▲                                                           │\n         └───────────────────── repeat, a little harder ─────────────┘";
+const SESSION: [string, string][] = [['cmd', 'git clone github.com/Noosforge-Laboratory/noosync'], ['cmd', 'git switch -c fix/first-task'], ['out', 'picked: one small task, a few sessions'], ['cmd', 'cargo test'], ['ok', 'test result: ok'], ['cmd', 'git push origin fix/first-task'], ['ok', 'pull request opened, review requested'], ['out', 'reviewer: here is why this line matters...'], ['ok', 'merged, shipped to users'], ['cmd', 'echo "what I learned" >> journal.md']];
 const PUBLISHED = "p.status='published'";
 
 const app = new Hono<E>();
@@ -103,7 +106,7 @@ function Page(c: Context<E>, { l, path, title, desc, image, article, children }:
         </div>
       </div></header>
       <main id="main">{children}</main>
-      <footer><div class="wrap"><span>Noosforge Laboratory</span><a href={`https://github.com/${c.env.GITHUB_ORG}`}>{t.github}</a><a href={`/${l}/rss.xml`}>RSS</a></div></footer>
+      <footer><div class="wrap"><pre class="ascii logo-art" aria-hidden="true">{ASCII_LOGO}</pre></div><div class="wrap"><span>Noosforge Laboratory</span><a href={`https://github.com/${c.env.GITHUB_ORG}`}>{t.github}</a><a href={`/${l}/rss.xml`}>RSS</a></div></footer>
     </body></html></>);
 }
 
@@ -132,8 +135,8 @@ const lang = (c: Context<E>) => c.req.param('lang') as Lang;
 site.get('/', async (c) => {
   const l = lang(c), t = T[l], [s, pr, all] = await Promise.all([settings(c.env.DB), projects(c), posts(c, 200)]), po = all.slice(0, 3);
   return Page(c, { l, path: '', desc: pick(s, 'intro', l), children: <>
-    <section class="hero"><div class="grid" aria-hidden="true"></div><div class="glow" aria-hidden="true"></div><div class="scan" aria-hidden="true"></div><div class="mark" aria-hidden="true"></div><div class="wrap">
-      <p class="tabs"><a href="#main">index.page</a><a href="#principles">principles.section</a><a href="#work">work.section</a>{po.length > 0 && <a href="#journal">journal.section</a>}<a href="#join">join.section</a></p>
+    <section class="hero"><canvas class="rain" aria-hidden="true"></canvas><div class="grid" aria-hidden="true"></div><div class="glow" aria-hidden="true"></div><div class="scan" aria-hidden="true"></div><div class="mark" aria-hidden="true"></div><div class="wrap">
+      <p class="tabs"><a href="#main">index.page</a><a href="#principles">principles.section</a><a href="#work">work.section</a>{po.length > 0 && <a href="#journal">journal.section</a>}<a href="#loop">loop.section</a><a href="#join">join.section</a><span id="clock" aria-hidden="true"></span></p>
       <div class="inner">
         <h1>{pick(s, 'motto', l)}</h1><p class="lead">{pick(s, 'intro', l)}</p>
         <p class="actions"><a class="button" href={`/${l}/projects`}>{t.seeProjects}</a><a class="button ghost" href={`/${l}/about`}>{t.about}</a></p>
@@ -143,9 +146,15 @@ site.get('/', async (c) => {
         <div><dt>{t.posts}</dt><dd><b>{String(all.length).padStart(2, '0')}</b></dd></div>
         <div><dt>{l === 'vi' ? 'Mã nguồn' : 'Source'}</dt><dd>{l === 'vi' ? 'Mở' : 'Open'}</dd></div>
         <div><dt>{l === 'vi' ? 'Ngôn ngữ' : 'Languages'}</dt><dd>VI / EN</dd></div>
-      </dl></div>
+      </dl>
+      <div class="term" aria-hidden="true"><p class="bar"><span>session.demo</span><span>{l === 'vi' ? 'minh hoạ' : 'illustration'}</span></p><pre id="term">{SESSION.map(([k, v]) => <span class={k}>{v}{'\n'}</span>)}</pre></div>
+      </div>
     </div></section>
     <section class="band" id="principles"><div class="wrap"><p class="statement reveal">{t.statement[0]} <em>{t.statement[1]}</em></p><ul class="pillars">{t.pillars.map(([h, p]) => <li class="reveal"><h3>{h}</h3><p>{p}</p></li>)}</ul></div></section>
+    <section class="band" id="loop"><div class="wrap">
+      <div class="section-head reveal"><div><p class="eyebrow">{t.howH}</p><h2>{l === 'vi' ? 'Một vòng làm việc' : 'One working loop'}</h2></div><a class="more" href={`/${l}/about`}>{t.about}</a></div>
+      <pre class="ascii reveal" role="img" aria-label={t.howSteps.map(([h]) => h).join(' → ')}>{ASCII_LOOP}</pre>
+    </div></section>
     <section class="band" id="work"><div class="wrap">
       <div class="section-head reveal"><div><p class="eyebrow">{t.work}</p><h2>{t.projects}</h2></div><a class="more" href={`/${l}/projects`}>{t.allProjects}</a></div>
       <div class="projects">{pr.slice(0, 3).map((p, i) => <ProjectItem p={p} l={l} lead={i === 0} />)}</div>

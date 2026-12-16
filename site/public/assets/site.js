@@ -25,6 +25,70 @@
       items.forEach((el) => io.observe(el));
     }
 
+    // Headings decode from noise when they come into view.
+    const GLYPHS = '01<>/\\[]{}#$%&*+=_';
+    const scramble = (el) => {
+      const nodes = []; const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); while (w.nextNode()) nodes.push([w.currentNode, w.currentNode.data]);
+      const total = nodes.reduce((n, [, t]) => n + t.length, 0), t0 = performance.now(), dur = 650 + total * 12;
+      const tick = (now) => {
+        const done = Math.floor(((now - t0) / dur) * total); let seen = 0;
+        for (const [node, text] of nodes) { let out = ''; for (const ch of text) { out += seen < done || ch === ' ' ? ch : GLYPHS[(Math.random() * GLYPHS.length) | 0]; seen++; } node.data = out; }
+        if (done < total) requestAnimationFrame(tick); else nodes.forEach(([n, t]) => { n.data = t; });
+      };
+      requestAnimationFrame(tick);
+    };
+    if (!reduce && 'IntersectionObserver' in window) {
+      const so = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { scramble(e.target); so.unobserve(e.target); } }), { threshold: .6 });
+      document.querySelectorAll('.section-head h2, .statement, .cta h2, .head h1').forEach((el) => so.observe(el));
+    }
+
+    // The demo session types itself out, then loops.
+    const term = document.getElementById('term');
+    if (term && !reduce) {
+      const lines = [...term.children].map((n) => [n.className, n.textContent.replace(/\n$/, '')]);
+      const caret = document.createElement('span'); caret.className = 'caret';
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      (async () => {
+        for (;;) {
+          term.textContent = ''; term.append(caret);
+          for (const [cls, text] of lines) {
+            const span = document.createElement('span'); span.className = cls; caret.before(span);
+            if (cls === 'cmd') { for (const ch of text) { span.textContent += ch; await sleep(18 + Math.random() * 40); } await sleep(260); }
+            else { await sleep(180); span.textContent = text; }
+            span.textContent += '\n'; await sleep(cls === 'cmd' ? 120 : 420);
+          }
+          await sleep(5200);
+        }
+      })();
+    }
+
+    // A quiet rain of characters behind the hero; paused when out of view.
+    const cv = document.querySelector('.rain');
+    if (cv && !reduce) {
+      const ctx = cv.getContext('2d'), CELL = 18; let cols = 0, drops = [], on = true, last = 0;
+      const size = () => { const r = cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); cv.width = r.width * d; cv.height = r.height * d; ctx.setTransform(d, 0, 0, d, 0, 0); cols = Math.ceil(r.width / CELL); drops = Array.from({ length: cols }, () => Math.random() * -60); };
+      const draw = (now) => {
+        if (on && now - last > 70) {
+          last = now; const h = cv.height / (Math.min(devicePixelRatio || 1, 2)), cs = getComputedStyle(root);
+          ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = 'rgba(0,0,0,.09)'; ctx.fillRect(0, 0, cols * CELL, h);
+          ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = cs.getPropertyValue('--accent'); ctx.font = '13px ui-monospace, Menlo, monospace';
+          for (let i = 0; i < cols; i++) {
+            ctx.globalAlpha = .25 + Math.random() * .55; ctx.fillText(GLYPHS[(Math.random() * GLYPHS.length) | 0], i * CELL, drops[i] * CELL);
+            drops[i] = drops[i] * CELL > h && Math.random() > .96 ? 0 : drops[i] + 1;
+          }
+          ctx.globalAlpha = 1;
+        }
+        requestAnimationFrame(draw);
+      };
+      size(); addEventListener('resize', size); requestAnimationFrame(draw);
+      if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { on = e.isIntersecting; }).observe(cv);
+      document.addEventListener('visibilitychange', () => { on = !document.hidden; });
+    }
+
+    // UTC clock in the tab strip.
+    const clock = document.getElementById('clock');
+    if (clock) { const tick = () => { clock.textContent = 'utc ' + new Date().toISOString().slice(11, 19); }; tick(); setInterval(tick, 1000); }
+
     // Header shrinks after a little scroll.
     const top = document.querySelector('.top');
     if (top) { const onScroll = () => top.classList.toggle('small', scrollY > 24); onScroll(); addEventListener('scroll', onScroll, { passive: true }); }
