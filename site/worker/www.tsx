@@ -32,6 +32,7 @@ const T = {
     valuesH: 'Giá trị của chúng tôi',
     valuesList: [['Làm thứ thật', 'Ưu tiên phần mềm chạy được hơn là slide và lời hứa.'], ['Học công khai', 'Sai ở nơi ai cũng thấy, và sửa cũng ở đó.'], ['Giúp nhau đi lên', 'Người biết trước chỉ lại người tới sau.'], ['Làm xong rồi kể lại', 'Đưa sản phẩm ra, rồi chia sẻ cách mình làm.']],
     contact: 'Liên hệ', apply: 'Đăng ký tham gia', based: 'Đặt tại',
+    work: 'Dự án nổi bật', journal: 'Nhật ký', ctaH: 'Bắt đầu xây cùng chúng tôi.',
   },
   en: {
     home: 'Home', projects: 'Projects', posts: 'Posts', members: 'Members', join: 'Join', skip: 'Skip to content', theme: 'Switch between light and dark',
@@ -55,6 +56,7 @@ const T = {
     valuesH: 'What we value',
     valuesList: [['Build real things', 'Working software over slides and promises.'], ['Learn in the open', 'Make mistakes where others can see them, and fix them there too.'], ['Help each other up', 'Those who know pass it on to those arriving.'], ['Ship, then tell the story', 'Put the work out, then share how it was made.']],
     contact: 'Contact', apply: 'Apply to join', based: 'Based in',
+    work: 'Selected work', journal: 'Journal', ctaH: 'Start building with us.',
   },
 } as const;
 const other = (l: Lang): Lang => (l === 'vi' ? 'en' : 'vi');
@@ -72,8 +74,6 @@ app.use(async (c, next) => {
   h.set('X-Content-Type-Options', 'nosniff'); h.set('Referrer-Policy', 'strict-origin-when-cross-origin'); h.set('Strict-Transport-Security', 'max-age=31536000');
   if (!h.has('Cache-Control')) h.set('Cache-Control', c.res.status === 200 ? 'public, max-age=60' : 'no-store');
 });
-
-const Stroke = ({ cls }: { cls: string }) => <svg class={cls} viewBox="0 0 600 24" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M4 15 C 90 4, 150 20, 238 12 S 400 5, 470 13 S 560 16, 596 8" /></svg>;
 
 type PageProps = { l: Lang; path: string; title?: string; desc: string; image?: string; article?: boolean; wide?: boolean; children?: Child };
 function Page(c: Context<E>, { l, path, title, desc, image, article, children }: PageProps) {
@@ -107,11 +107,14 @@ function Page(c: Context<E>, { l, path, title, desc, image, article, children }:
     </body></html></>);
 }
 
-const ProjectItem = ({ p, l, lead }: { p: Project; l: Lang; lead?: boolean }) => <article class={lead ? 'project lead' : 'project'}>
-  {p.image && <img src={p.image} alt={`${T[l].shot} ${p.name}`} loading={lead ? 'eager' : 'lazy'} width="1280" height="800" />}
-  <div><h3>{p.name}</h3><p>{pick(p, 'summary', l)}</p>
-    <p class="links">{p.repo ? <a href={p.repo}>{T[l].source}</a> : <span>{T[l].priv}</span>}{p.site && <a href={p.site}>{T[l].visit}</a>}</p></div>
-</article>;
+const ProjectItem = ({ p, l, lead }: { p: Project; l: Lang; lead?: boolean }) => {
+  const href = p.site || p.repo || `/${l}/projects`;
+  return <article class={lead ? 'project lead reveal' : 'project reveal'}>
+    {p.image && <span class="shot"><img src={p.image} alt={`${T[l].shot} ${p.name}`} loading={lead ? 'eager' : 'lazy'} width="1280" height="800" /></span>}
+    <div><h3><a href={href}>{p.name}</a></h3><p>{pick(p, 'summary', l)}</p>
+      <p class="links">{p.repo ? <a href={p.repo}>{T[l].source}</a> : <span>{T[l].priv}</span>}{p.site && <a href={p.site}>{T[l].visit}</a>}</p></div>
+  </article>;
+};
 const PostRow = ({ p, l }: { p: Post; l: Lang }) => <li><time datetime={p.published_at!}>{date(p.published_at!, l)}</time><div><h3><a href={`/${l}/posts/${p.slug}`}>{pick(p, 'title', l)}</a></h3><p>{pick(p, 'excerpt', l)}</p></div></li>;
 const projects = async (c: Context<E>) => (await c.env.DB.prepare('SELECT * FROM projects WHERE visible=1 ORDER BY position, name').all<Project>()).results;
 const posts = async (c: Context<E>, n: number) => (await c.env.DB.prepare(`SELECT p.*, u.name AS author FROM posts p JOIN users u ON u.id=p.author_id WHERE ${PUBLISHED} ORDER BY p.published_at DESC LIMIT ?`).bind(n).all<Post>()).results;
@@ -127,16 +130,25 @@ app.get('/sitemap.xml', async (c) => {
 const site = new Hono<E>();
 const lang = (c: Context<E>) => c.req.param('lang') as Lang;
 site.get('/', async (c) => {
-  const l = lang(c), t = T[l], [s, pr, po] = await Promise.all([settings(c.env.DB), projects(c), posts(c, 3)]);
+  const l = lang(c), t = T[l], [s, pr, po] = await Promise.all([settings(c.env.DB), projects(c), posts(c, 4)]);
   return Page(c, { l, path: '', desc: pick(s, 'intro', l), children: <>
-    <section class="hero"><div class="wrap">
-      <div><p class="eyebrow">{t.lab}</p><h1>{pick(s, 'motto', l)}</h1><Stroke cls="underline" /><p>{pick(s, 'intro', l)}</p>
-        <p class="actions"><a class="button" href={`/${l}/projects`}>{t.seeProjects}</a><a href={`/${l}/join`}>{t.joinUs}</a></p></div>
-      <div class="mark" aria-hidden="true"></div>
+    <section class="hero"><div class="glow" aria-hidden="true"></div><div class="mark" aria-hidden="true"></div><div class="wrap"><div class="inner reveal">
+      <p class="eyebrow">{t.lab}</p><h1>{pick(s, 'motto', l)}</h1><p class="lead">{pick(s, 'intro', l)}</p>
+      <p class="actions"><a class="button" href={`/${l}/projects`}>{t.seeProjects}</a><a class="button ghost" href={`/${l}/about`}>{t.about}</a></p>
+    </div></div></section>
+    <section class="band"><div class="wrap"><ul class="pillars">{t.pillars.map(([h, p]) => <li class="reveal"><h3>{h}</h3><p>{p}</p></li>)}</ul></div></section>
+    <section class="band"><div class="wrap">
+      <div class="section-head reveal"><div><p class="eyebrow">{t.work}</p><h2>{t.projects}</h2></div><a class="more" href={`/${l}/projects`}>{t.allProjects}</a></div>
+      <div class="projects">{pr.slice(0, 3).map((p, i) => <ProjectItem p={p} l={l} lead={i === 0} />)}</div>
     </div></section>
-    <section class="wrap"><ul class="pillars">{t.pillars.map(([h, p]) => <li><h2>{h}</h2><p>{p}</p></li>)}</ul></section>
-    <section class="wrap"><h2>{t.projects}</h2><div class="projects">{pr.slice(0, 3).map((p, i) => <ProjectItem p={p} l={l} lead={i === 0} />)}</div><p class="more"><a href={`/${l}/projects`}>{t.allProjects}</a></p></section>
-    <section class="wrap"><h2>{t.latest}</h2>{po.length ? <><ol class="posts">{po.map((p) => <PostRow p={p} l={l} />)}</ol><p class="more"><a href={`/${l}/posts`}>{t.allPosts}</a></p></> : <p class="empty">{t.noPosts}</p>}</section>
+    {po.length > 0 && <section class="band"><div class="wrap">
+      <div class="section-head reveal"><div><p class="eyebrow">{t.journal}</p><h2>{t.latest}</h2></div><a class="more" href={`/${l}/posts`}>{t.allPosts}</a></div>
+      <ol class="posts">{po.map((p) => <PostRow p={p} l={l} />)}</ol>
+    </div></section>}
+    <section class="band cta"><div class="wrap reveal">
+      <p class="eyebrow" style="justify-content:center">{t.join}</p><h2>{t.ctaH}</h2>
+      <p class="actions"><a class="button" href={`/${l}/join`}>{t.joinUs}</a></p>
+    </div></section>
   </> });
 });
 const Head = ({ h, p }: { h: string; p: string }) => <div class="head"><div class="wrap"><h1>{h}</h1><p>{p}</p></div></div>;
