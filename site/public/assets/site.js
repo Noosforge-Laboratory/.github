@@ -120,38 +120,37 @@
       zooms.forEach((a) => a.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); big.src = a.href; big.alt = a.querySelector('img')?.alt ?? ''; dlg.showModal(); }));
     }
 
-    // The pointer leaves light behind it: a glow on the page, a lit edge on cards, a ring that trails the cursor, buttons that lean in.
-    const CARDS = '.pillars li, .steps li, .posts li, .news li, .chapters li, .team a, .people li, .project, .blocks > div, .person, .pager a, .faq details, .facts, figure.code';
-    if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
-      let pulled = null, x = -100, y = -100, rx = x, ry = y, gx = x, gy = y, raf = 0, seen = false;
-      const glow = document.createElement('div'), ring = document.createElement('div');
-      glow.className = 'glow'; ring.className = 'ring'; glow.setAttribute('aria-hidden', 'true'); ring.setAttribute('aria-hidden', 'true');
-      if (!reduce) document.body.append(glow, ring);
-      const frame = () => {
-        // The ring catches up quickly, the glow slowly, so they separate on fast moves.
-        rx += (x - rx) * .22; ry += (y - ry) * .22; gx += (x - gx) * .07; gy += (y - gy) * .07;
-        ring.style.translate = `${rx}px ${ry}px`; glow.style.translate = `${gx}px ${gy}px`;
-        raf = Math.abs(x - gx) + Math.abs(y - gy) > .3 ? requestAnimationFrame(frame) : 0;
+    // An ASCII shadow under the page: characters appear where the pointer passes, densest at its centre, and fade out behind it.
+    if (!reduce && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      const cv = document.createElement('canvas'), ctx = cv.getContext('2d'), RAMP = ' .·:-=+*#%@', CW = 12, CH = 18, R = 7;
+      cv.className = 'trail'; cv.setAttribute('aria-hidden', 'true'); document.body.prepend(cv);
+      let cols = 0, rows = 0, heat = new Float32Array(0), raf = 0, ink = '#fff', dpr = 1;
+      const size = () => {
+        dpr = Math.min(devicePixelRatio || 1, 2); cols = Math.ceil(innerWidth / CW); rows = Math.ceil(innerHeight / CH); heat = new Float32Array(cols * rows);
+        cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
       };
+      const frame = () => {
+        let live = false;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, innerWidth, innerHeight);
+        ctx.font = '12px "NF Draw", "JetBrains Mono", ui-monospace, Menlo, monospace'; ctx.textBaseline = 'top'; ctx.fillStyle = ink;
+        for (let i = 0; i < heat.length; i++) {
+          const h = heat[i]; if (h < .03) { heat[i] = 0; continue; }
+          live = true; heat[i] = h * .95;
+          ctx.globalAlpha = Math.min(.7, h * .85); ctx.fillText(RAMP[Math.min(RAMP.length - 1, Math.floor(h * RAMP.length))], (i % cols) * CW, Math.floor(i / cols) * CH + 3);
+        }
+        raf = live ? requestAnimationFrame(frame) : 0;
+      };
+      size(); addEventListener('resize', size);
       document.addEventListener('pointermove', (e) => {
         if (e.pointerType !== 'mouse') return;
-        x = e.clientX; y = e.clientY;
-        if (!seen) { seen = true; rx = gx = x; ry = gy = y; root.classList.add('pointer'); }
-        const t = e.target instanceof Element ? e.target : null, card = t ? t.closest(CARDS) : null;
-        if (card) { const r = card.getBoundingClientRect(); card.style.setProperty('--mx', `${x - r.left}px`); card.style.setProperty('--my', `${y - r.top}px`); }
-        if (reduce) return;
-        const hot = t ? t.closest('a, button, summary, label, input, textarea, select') : null;
-        ring.classList.toggle('on', !!hot); ring.classList.toggle('text', !!hot && hot.matches('input:not([type=checkbox]):not([type=radio]), textarea'));
-        const btn = t ? t.closest('.button, .theme, .totop') : null;
-        if (pulled && pulled !== btn) { pulled.style.removeProperty('--tx'); pulled.style.removeProperty('--ty'); }
-        if (btn) { const r = btn.getBoundingClientRect(); btn.style.setProperty('--tx', `${((x - r.left) / r.width - .5) * 10}px`); btn.style.setProperty('--ty', `${((y - r.top) / r.height - .5) * 8}px`); }
-        pulled = btn;
-        if (!raf) raf = requestAnimationFrame(frame);
+        const cx = e.clientX / CW, cy = e.clientY / CH;
+        for (let y = Math.max(0, Math.floor(cy - R)); y <= Math.min(rows - 1, Math.ceil(cy + R)); y++) for (let x = Math.max(0, Math.floor(cx - R * 1.5)); x <= Math.min(cols - 1, Math.ceil(cx + R * 1.5)); x++) {
+          // Cells are taller than wide, so distances are measured in pixels to keep the shadow round.
+          const d = Math.hypot((x + .5 - cx) * CW, (y + .5 - cy) * CH) / (R * CH); if (d >= 1) continue;
+          const v = Math.pow(1 - d, 1.4), k = y * cols + x; if (v > heat[k]) heat[k] = v;
+        }
+        if (!raf) { ink = getComputedStyle(root).getPropertyValue('--ink').trim() || '#fff'; raf = requestAnimationFrame(frame); }
       }, { passive: true });
-      document.addEventListener('pointerdown', () => ring.classList.add('down'));
-      document.addEventListener('pointerup', () => ring.classList.remove('down'));
-      document.documentElement.addEventListener('pointerleave', () => root.classList.remove('pointer'));
-      document.documentElement.addEventListener('pointerenter', () => { if (seen) root.classList.add('pointer'); });
     }
 
     // Long pages: a reading-progress line and a way back to the top.
