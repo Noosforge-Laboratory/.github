@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { audit, devLogin, endSession, githubCallback, githubLogin, now, requireAdmin, requireUser, type AppEnv, type Ctx } from './lib/auth';
 import { renderMarkdown, safeUrl } from './lib/markdown';
 import { imageType, MAX_MEDIA, serveMedia, videoEmbed } from './lib/media';
-import type { Member, Post, Project } from './lib/types';
+import { PROJECT_STATUS, type Member, type Message, type Post, type Project } from './lib/types';
 
 const app = new Hono<AppEnv>();
 app.use('/api/*', async (c, next) => { await next(); c.header('Cache-Control', 'no-store'); c.header('X-Content-Type-Options', 'nosniff'); });
@@ -105,30 +105,70 @@ app.post('/api/media', async (c) => {
 });
 
 /* ---------- Admins only ---------- */
-for (const p of ['members', 'projects', 'settings', 'audit']) { app.use(`/api/${p}`, requireAdmin); app.use(`/api/${p}/*`, requireAdmin); }
+for (const p of ['members', 'projects', 'settings', 'audit', 'messages', 'overview']) { app.use(`/api/${p}`, requireAdmin); app.use(`/api/${p}/*`, requireAdmin); }
 
-app.get('/api/members', async (c) => c.json((await c.env.DB.prepare('SELECT * FROM members ORDER BY in_org DESC, position, login').all<Member>()).results));
+app.get('/api/overview', async (c) => c.json(await c.env.DB.prepare(`SELECT
+  (SELECT COUNT(*) FROM messages WHERE status='new') AS messages, (SELECT COUNT(*) FROM posts WHERE status='review') AS review,
+  (SELECT COUNT(*) FROM posts WHERE status='draft') AS drafts, (SELECT COUNT(*) FROM members WHERE in_org=1 AND visible=0) AS hidden`).first()));
+
+/* Members: synced from GitHub (positive id) or added by hand (negative id, no sign-in). */
+const MemberIn = z.object({ name: text(100), role_vi: text(100), role_en: text(100), focus_vi: text(160), focus_en: text(160), bio_vi: text(600), bio_en: text(600), link: url, photo: url, email: z.union([z.literal(''), z.email().max(200)]), website: url, facebook: url, linkedin: url, visible: z.boolean(), position: z.number().int().min(0).max(9999) });
+app.get('/api/members', async (c) => c.json((await c.env.DB.prepare('SELECT * FROM members ORDER BY in_org DESC, position, name, login').all<Member>()).results));
+app.post('/api/members', async (c) => {
+  const { name } = z.object({ name: text(100).trim().min(1) }).parse(await c.req.json());
+  const low = await c.env.DB.prepare('SELECT COALESCE(MIN(github_id), 0) AS n FROM members WHERE github_id < 0').first<number>('n');
+  const id = (low ?? 0) - 1;
+  await c.env.DB.prepare("INSERT INTO members (github_id, login, name) VALUES (?, '', ?)").bind(id, name).run();
+  await audit(c, 'member.create', name);
+  return c.json({ id }, 201);
+});
 app.put('/api/members/:id', async (c) => {
-  const m = z.object({ name: text(100), role_vi: text(100), role_en: text(100), focus_vi: text(160), focus_en: text(160), bio_vi: text(600), bio_en: text(600), link: url, visible: z.boolean(), position: z.number().int().min(0).max(9999) }).parse(await c.req.json());
-  const r = await c.env.DB.prepare('UPDATE members SET name=?, role_vi=?, role_en=?, focus_vi=?, focus_en=?, bio_vi=?, bio_en=?, link=?, visible=?, position=? WHERE github_id=? AND (in_org=1 OR ?=0)')
-    .bind(m.name, m.role_vi, m.role_en, m.focus_vi, m.focus_en, m.bio_vi, m.bio_en, m.link, +m.visible, m.position, Number(c.req.param('id')), +m.visible).run();
+  const m = MemberIn.parse(await c.req.json());
+  const r = await c.env.DB.prepare('UPDATE members SET name=?, role_vi=?, role_en=?, focus_vi=?, focus_en=?, bio_vi=?, bio_en=?, link=?, photo=?, email=?, website=?, facebook=?, linkedin=?, visible=?, position=? WHERE github_id=? AND (in_org=1 OR ?=0)')
+    .bind(m.name, m.role_vi, m.role_en, m.focus_vi, m.focus_en, m.bio_vi, m.bio_en, m.link, m.photo, m.email, m.website, m.facebook, m.linkedin, +m.visible, m.position, Number(c.req.param('id')), +m.visible).run();
   if (!r.meta.changes) return c.json({ error: 'not_found' }, 404);
   await audit(c, 'member.update', m.name);
   return c.json({ ok: true });
 });
+app.delete('/api/members/:id', async (c) => {
+  // Only people added by hand can be deleted here; GitHub members leave through GitHub.
+  const r = await c.env.DB.prepare('DELETE FROM members WHERE github_id=? AND github_id < 0').bind(Number(c.req.param('id'))).run();
+  if (!r.meta.changes) return c.json({ error: 'not_found' }, 404);
+  await audit(c, 'member.delete', c.req.param('id'));
+  return c.json({ ok: true });
+});
 
-const ProjectIn = z.object({ name: text(80).min(1), summary_vi: text(400), summary_en: text(400), image: url, repo: url, site: url, body_vi: text(8000), body_en: text(8000), video: text(300).refine((v) => v === '' || videoEmbed(v) !== null, 'Chỉ nhận link YouTube hoặc Vimeo'), visible: z.boolean(), position: z.number().int().min(0).max(9999) });
-app.get('/api/projects', async (c) => c.json((await c.env.DB.prepare('SELECT * FROM projects ORDER BY position, name').all<Project>()).results));
+const ProjectIn = z.object({
+  name: text(80).min(1), summary_vi: text(400), summary_en: text(400), image: url, repo: url, site: url, body_vi: text(8000), body_en: text(8000),
+  video: text(300).refine((v) => v === '' || videoEmbed(v) !== null, 'Chỉ nhận link YouTube hoặc Vimeo'),
+  // The newer fields have defaults, so a client that does not know them still saves.
+  gallery: z.array(url.min(1)).max(12).default([]), process_vi: text(8000).default(''), process_en: text(8000).default(''), status: z.enum(PROJECT_STATUS).default(''), stack: text(300).default(''),
+  members: z.array(z.object({ member_id: z.number().int(), role_vi: text(100).default(''), role_en: text(100).default('') })).max(30).default([]),
+  visible: z.boolean(), position: z.number().int().min(0).max(9999),
+});
+type ProjectIn = z.infer<typeof ProjectIn>;
+/** Replaces the project's contributor list. Ids that are not members are skipped by the SELECT. */
+const setMembers = (db: D1Database, id: string, p: ProjectIn) => [
+  db.prepare('DELETE FROM project_members WHERE project_id=?').bind(id),
+  ...p.members.map((m, i) => db.prepare('INSERT OR IGNORE INTO project_members (project_id, member_id, role_vi, role_en, position) SELECT ?, github_id, ?, ?, ? FROM members WHERE github_id=?').bind(id, m.role_vi, m.role_en, i, m.member_id)),
+];
+const COLS = ['name', 'summary_vi', 'summary_en', 'image', 'repo', 'site', 'body_vi', 'body_en', 'video', 'gallery', 'process_vi', 'process_en', 'status', 'stack', 'visible', 'position'] as const;
+const values = (p: ProjectIn) => COLS.map((k) => (k === 'gallery' ? JSON.stringify(p.gallery) : k === 'visible' ? +p.visible : p[k]));
+app.get('/api/projects', async (c) => {
+  const [pr, pm] = await c.env.DB.batch([c.env.DB.prepare('SELECT * FROM projects ORDER BY position, name'), c.env.DB.prepare('SELECT project_id, member_id, role_vi, role_en FROM project_members ORDER BY position')]);
+  const links = (pm?.results ?? []) as { project_id: string; member_id: number; role_vi: string; role_en: string }[];
+  return c.json(((pr?.results ?? []) as Project[]).map((p) => ({ ...p, gallery: JSON.parse(p.gallery) as string[], members: links.filter((x) => x.project_id === p.id).map(({ member_id, role_vi, role_en }) => ({ member_id, role_vi, role_en })) })));
+});
 app.post('/api/projects', async (c) => {
   const body = await c.req.json<Record<string, unknown>>(), p = ProjectIn.parse(body), id = z.string().regex(/^[a-z0-9-]{1,60}$/).parse(body.id);
-  await c.env.DB.prepare('INSERT INTO projects (id,name,summary_vi,summary_en,image,repo,site,body_vi,body_en,video,visible,position) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(id, p.name, p.summary_vi, p.summary_en, p.image, p.repo, p.site, p.body_vi, p.body_en, p.video, +p.visible, p.position).run();
+  await c.env.DB.batch([c.env.DB.prepare(`INSERT INTO projects (id, ${COLS.join(', ')}) VALUES (?${', ?'.repeat(COLS.length)})`).bind(id, ...values(p)), ...setMembers(c.env.DB, id, p)]);
   await audit(c, 'project.create', id);
   return c.json({ id }, 201);
 });
 app.put('/api/projects/:id', async (c) => {
   const p = ProjectIn.parse(await c.req.json()), id = c.req.param('id');
-  const r = await c.env.DB.prepare('UPDATE projects SET name=?, summary_vi=?, summary_en=?, image=?, repo=?, site=?, body_vi=?, body_en=?, video=?, visible=?, position=? WHERE id=?').bind(p.name, p.summary_vi, p.summary_en, p.image, p.repo, p.site, p.body_vi, p.body_en, p.video, +p.visible, p.position, id).run();
-  if (!r.meta.changes) return c.json({ error: 'not_found' }, 404);
+  const [r] = await c.env.DB.batch([c.env.DB.prepare(`UPDATE projects SET ${COLS.map((k) => `${k}=?`).join(', ')} WHERE id=?`).bind(...values(p), id), ...setMembers(c.env.DB, id, p)]);
+  if (!r?.meta.changes) return c.json({ error: 'not_found' }, 404);
   await audit(c, 'project.update', id);
   return c.json({ ok: true });
 });
@@ -138,8 +178,23 @@ app.delete('/api/projects/:id', async (c) => {
   return c.json({ ok: true });
 });
 
+/* Inbox: what visitors sent through the contact page. */
+app.get('/api/messages', async (c) => c.json((await c.env.DB.prepare("SELECT id, kind, name, email, org, body, lang, created_at, status FROM messages ORDER BY status='handled', created_at DESC LIMIT 300").all<Message>()).results));
+app.put('/api/messages/:id', async (c) => {
+  const { status } = z.object({ status: z.enum(['new', 'handled']) }).parse(await c.req.json());
+  const r = await c.env.DB.prepare('UPDATE messages SET status=? WHERE id=?').bind(status, c.req.param('id')).run();
+  if (!r.meta.changes) return c.json({ error: 'not_found' }, 404);
+  await audit(c, `message.${status}`, c.req.param('id').slice(0, 8));
+  return c.json({ ok: true });
+});
+app.delete('/api/messages/:id', async (c) => {
+  const r = await c.env.DB.prepare('DELETE FROM messages WHERE id=?').bind(c.req.param('id')).run();
+  if (!r.meta.changes) return c.json({ error: 'not_found' }, 404);
+  await audit(c, 'message.delete', c.req.param('id').slice(0, 8));
+  return c.json({ ok: true });
+});
 const KEYS = ['motto_vi', 'motto_en', 'intro_vi', 'intro_en', 'join_vi', 'join_en', 'email', 'form_url', 'facebook_url', 'location_vi', 'location_en'] as const;
-app.get('/api/settings', async (c) => c.json(Object.fromEntries((await c.env.DB.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()).results.map((r) => [r.key, r.value]))));
+app.get('/api/settings', async (c) => c.json(Object.fromEntries((await c.env.DB.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()).results.filter((r) => !r.key.startsWith('_')).map((r) => [r.key, r.value]))));
 app.put('/api/settings', async (c) => {
   const s = z.object({ motto_vi: text(120).min(1), motto_en: text(120).min(1), intro_vi: text(800), intro_en: text(800), join_vi: text(800), join_en: text(800), email: z.union([z.literal(''), z.email()]), form_url: url, facebook_url: url, location_vi: text(120), location_en: text(120) }).parse(await c.req.json());
   await c.env.DB.batch(KEYS.map((k) => c.env.DB.prepare('INSERT INTO settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(k, s[k])));

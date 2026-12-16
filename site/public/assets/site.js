@@ -39,7 +39,7 @@
     };
     if (!reduce && 'IntersectionObserver' in window) {
       const so = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { scramble(e.target); so.unobserve(e.target); } }), { threshold: .6 });
-      document.querySelectorAll('.section-head h2, .statement, .cta h2, .head h1').forEach((el) => so.observe(el));
+      document.querySelectorAll('.section-head h2, .statement, .cta h2, .head h1, .doc-head h1').forEach((el) => so.observe(el));
     }
 
     // The demo session types itself out, then loops.
@@ -88,6 +88,37 @@
     // UTC clock in the tab strip.
     const clock = document.getElementById('clock');
     if (clock) { const tick = () => { clock.textContent = 'utc ' + new Date().toISOString().slice(11, 19); }; tick(); setInterval(tick, 1000); }
+
+    // Documentation pages: mark the section being read in the table of contents.
+    const tocLinks = [...document.querySelectorAll('.toc a')];
+    if (tocLinks.length && 'IntersectionObserver' in window) {
+      const byId = new Map(tocLinks.map((a) => [decodeURIComponent(a.hash.slice(1)), a]));
+      const mark = new IntersectionObserver((es) => es.forEach((e) => {
+        if (!e.isIntersecting) return;
+        tocLinks.forEach((a) => a.classList.remove('on'));
+        byId.get(e.target.id)?.classList.add('on');
+      }), { rootMargin: '-15% 0px -70% 0px' });
+      byId.forEach((_, id) => { const h = document.getElementById(id); if (h) mark.observe(h); });
+    }
+
+    // Code blocks get a copy button.
+    const vi = root.lang === 'vi';
+    if (navigator.clipboard) document.querySelectorAll('.prose figure.code').forEach((fig) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'copy'; b.textContent = vi ? 'Chép' : 'Copy';
+      b.addEventListener('click', () => navigator.clipboard.writeText(fig.querySelector('code').textContent).then(() => { b.textContent = vi ? 'Đã chép' : 'Copied'; setTimeout(() => { b.textContent = vi ? 'Chép' : 'Copy'; }, 1600); }, () => {}));
+      fig.append(b);
+    });
+
+    // Screenshots open larger in place; without this script the link opens the image itself.
+    const zooms = document.querySelectorAll('a.zoom');
+    if (zooms.length && 'HTMLDialogElement' in window) {
+      const dlg = document.createElement('dialog'); dlg.className = 'lightbox';
+      const big = document.createElement('img'), shut = document.createElement('button'); shut.type = 'button'; shut.textContent = vi ? 'Đóng' : 'Close';
+      dlg.append(big, shut); document.body.append(dlg);
+      shut.addEventListener('click', () => dlg.close());
+      dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
+      zooms.forEach((a) => a.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); big.src = a.href; big.alt = a.querySelector('img')?.alt ?? ''; dlg.showModal(); }));
+    }
 
     // Header shrinks after a little scroll.
     const top = document.querySelector('.top');
