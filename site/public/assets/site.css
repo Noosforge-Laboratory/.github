@@ -215,7 +215,7 @@ footer { border-top: 1px solid var(--line); margin-top: auto; font: 400 .82rem/1
 .term .cmd { color: var(--ink); } .term .cmd::before { content: "$ "; color: var(--accent); }
 .term .ok { color: var(--accent); } .term .ok::before { content: "  \2713\20 "; } .term .out::before { content: "  "; }
 .term .caret { display: inline-block; width: .6em; height: 1.05em; background: var(--accent); vertical-align: text-bottom; }
-.ascii { font: 400 clamp(.5rem, 1.75vw, 1.45rem)/1.25 ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace; color: var(--accent); overflow-x: auto; white-space: pre; margin: 0; }
+.ascii { font: 400 clamp(.5rem, 1.75vw, 1.45rem)/1.18 ui-monospace, Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace; color: var(--accent); overflow-x: auto; white-space: pre; margin: 0; }
 #loop .ascii { text-align: center; border: 1px solid var(--line-2); border-radius: .9rem; background: var(--bg-2); padding: clamp(1rem, 3vw, 2.5rem); text-shadow: 0 0 1.2em color-mix(in oklab, var(--accent) 55%, transparent); }
 footer .wrap:first-child { padding-block: 2.5rem 0; }
 .logo-art { font-size: clamp(.5rem, 1.9vw, 1.5rem); line-height: 1.1; color: color-mix(in oklab, var(--accent) 70%, transparent); }

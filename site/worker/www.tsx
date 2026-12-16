@@ -153,7 +153,7 @@ site.get('/', async (c) => {
     <section class="band" id="principles"><div class="wrap"><p class="statement reveal">{t.statement[0]} <em>{t.statement[1]}</em></p><ul class="pillars">{t.pillars.map(([h, p]) => <li class="reveal"><h3>{h}</h3><p>{p}</p></li>)}</ul></div></section>
     <section class="band" id="loop"><div class="wrap">
       <div class="section-head reveal"><div><p class="eyebrow">{t.howH}</p><h2>{l === 'vi' ? 'Một vòng làm việc' : 'One working loop'}</h2></div><a class="more" href={`/${l}/about`}>{t.about}</a></div>
-      <pre class="ascii reveal" role="img" aria-label={t.howSteps.map(([h]) => h).join(' → ')}>{ASCII_LOOP}</pre>
+      <pre class="ascii reveal" role="img" aria-label={t.howSteps.map(([h]) => h).join(' → ')}>{ASCII_LOOP.split('\n').map((x) => x.padEnd(80)).join('\n')}</pre>
     </div></section>
     <section class="band" id="work"><div class="wrap">
       <div class="section-head reveal"><div><p class="eyebrow">{t.work}</p><h2>{t.projects}</h2></div><a class="more" href={`/${l}/projects`}>{t.allProjects}</a></div>
