@@ -122,7 +122,7 @@
 
     // An ASCII shadow under the page: characters appear where the pointer passes, densest at its centre, and fade out behind it.
     if (!reduce && matchMedia('(hover: hover) and (pointer: fine)').matches) {
-      const cv = document.createElement('canvas'), ctx = cv.getContext('2d'), RAMP = ' .·:-=+*#%@', CW = 12, CH = 18, R = 7;
+      const cv = document.createElement('canvas'), ctx = cv.getContext('2d'), RAMP = ' .·:-=+*#%@', CW = 12, CH = 18, R = 13;
       cv.className = 'trail'; cv.setAttribute('aria-hidden', 'true'); document.body.prepend(cv);
       let cols = 0, rows = 0, heat = new Float32Array(0), raf = 0, ink = '#fff', dpr = 1;
       const size = () => {
