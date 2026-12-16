@@ -3,7 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import { audit, devLogin, endSession, githubCallback, githubLogin, now, requireAdmin, requireUser, type AppEnv, type Ctx } from './lib/auth';
 import { renderMarkdown, safeUrl } from './lib/markdown';
-import { imageType, MAX_MEDIA, serveMedia } from './lib/media';
+import { imageType, MAX_MEDIA, serveMedia, videoEmbed } from './lib/media';
 import type { Member, Post, Project } from './lib/types';
 
 const app = new Hono<AppEnv>();
@@ -117,17 +117,17 @@ app.put('/api/members/:id', async (c) => {
   return c.json({ ok: true });
 });
 
-const ProjectIn = z.object({ name: text(80).min(1), summary_vi: text(400), summary_en: text(400), image: url, repo: url, site: url, visible: z.boolean(), position: z.number().int().min(0).max(9999) });
+const ProjectIn = z.object({ name: text(80).min(1), summary_vi: text(400), summary_en: text(400), image: url, repo: url, site: url, body_vi: text(8000), body_en: text(8000), video: text(300).refine((v) => v === '' || videoEmbed(v) !== null, 'Chỉ nhận link YouTube hoặc Vimeo'), visible: z.boolean(), position: z.number().int().min(0).max(9999) });
 app.get('/api/projects', async (c) => c.json((await c.env.DB.prepare('SELECT * FROM projects ORDER BY position, name').all<Project>()).results));
 app.post('/api/projects', async (c) => {
   const body = await c.req.json<Record<string, unknown>>(), p = ProjectIn.parse(body), id = z.string().regex(/^[a-z0-9-]{1,60}$/).parse(body.id);
-  await c.env.DB.prepare('INSERT INTO projects (id,name,summary_vi,summary_en,image,repo,site,visible,position) VALUES (?,?,?,?,?,?,?,?,?)').bind(id, p.name, p.summary_vi, p.summary_en, p.image, p.repo, p.site, +p.visible, p.position).run();
+  await c.env.DB.prepare('INSERT INTO projects (id,name,summary_vi,summary_en,image,repo,site,body_vi,body_en,video,visible,position) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').bind(id, p.name, p.summary_vi, p.summary_en, p.image, p.repo, p.site, p.body_vi, p.body_en, p.video, +p.visible, p.position).run();
   await audit(c, 'project.create', id);
   return c.json({ id }, 201);
 });
 app.put('/api/projects/:id', async (c) => {
   const p = ProjectIn.parse(await c.req.json()), id = c.req.param('id');
-  const r = await c.env.DB.prepare('UPDATE projects SET name=?, summary_vi=?, summary_en=?, image=?, repo=?, site=?, visible=?, position=? WHERE id=?').bind(p.name, p.summary_vi, p.summary_en, p.image, p.repo, p.site, +p.visible, p.position, id).run();
+  const r = await c.env.DB.prepare('UPDATE projects SET name=?, summary_vi=?, summary_en=?, image=?, repo=?, site=?, body_vi=?, body_en=?, video=?, visible=?, position=? WHERE id=?').bind(p.name, p.summary_vi, p.summary_en, p.image, p.repo, p.site, p.body_vi, p.body_en, p.video, +p.visible, p.position, id).run();
   if (!r.meta.changes) return c.json({ error: 'not_found' }, 404);
   await audit(c, 'project.update', id);
   return c.json({ ok: true });

@@ -136,6 +136,19 @@ describe('public pages', () => {
     expect((await page('/vi/khong-co')).status).toBe(404);
     expect((await page('/', { 'Accept-Language': 'vi' })).headers.get('location')).toBe('/en'); expect((await page('/')).headers.get('location')).toBe('/en');
   });
+  it('shows a project detail page and only embeds allowed video hosts', async () => {
+    const proj = (o = {}) => ({ id: 'demo-proj', name: 'Demo Project', summary_vi: 'Tóm tắt', summary_en: 'Summary', image: '', repo: '', site: '', body_vi: 'Chi tiết **đậm**', body_en: 'Details', video: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', visible: true, position: 1, ...o });
+    expect((await call(as('boss'), 'POST', '/api/projects', proj())).status).toBe(201);
+    const r = await page('/en/projects/demo-proj');
+    expect(r.status).toBe(200);
+    const html = await r.text();
+    expect(html).toContain('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    expect(html).toContain('Details');
+    expect(r.headers.get('content-security-policy')).toContain('frame-src https://www.youtube-nocookie.com https://player.vimeo.com');
+    expect((await page('/en/projects/khong-co')).status).toBe(404);
+    // an arbitrary or hostile video URL is rejected, never framed
+    expect((await call(as('boss'), 'PUT', '/api/projects/demo-proj', proj({ video: 'https://evil.test/x' }))).status).toBe(400);
+  });
   it('escapes stored text', async () => {
     const id = await make(as('boss'), { title_vi: '<script>x</script>', excerpt_vi: '"><img src=x>' });
     await call(as('boss'), 'POST', `/api/posts/${id}/status`, { status: 'published', version: 1 });

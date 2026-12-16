@@ -3,7 +3,7 @@ import { Hono, type Context } from 'hono';
 import { raw } from 'hono/html';
 import type { Child } from 'hono/jsx';
 import { renderMarkdown } from './lib/markdown';
-import { serveMedia } from './lib/media';
+import { serveMedia, videoEmbed } from './lib/media';
 import type { Env, Member, Post, Project } from './lib/types';
 
 type E = { Bindings: Env };
@@ -32,7 +32,7 @@ const T = {
     valuesH: 'Giá trị của chúng tôi',
     valuesList: [['Làm thứ thật', 'Ưu tiên phần mềm chạy được hơn là slide và lời hứa.'], ['Học công khai', 'Sai ở nơi ai cũng thấy, và sửa cũng ở đó.'], ['Giúp nhau đi lên', 'Người biết trước chỉ lại người tới sau.'], ['Làm xong rồi kể lại', 'Đưa sản phẩm ra, rồi chia sẻ cách mình làm.']],
     contact: 'Liên hệ', apply: 'Đăng ký tham gia', based: 'Đặt tại',
-    work: 'Dự án nổi bật', journal: 'Nhật ký', ctaH: 'Bắt đầu xây cùng chúng tôi.',
+    work: 'Dự án nổi bật', journal: 'Nhật ký', ctaH: 'Bắt đầu xây cùng chúng tôi.', demo: 'Video demo', overview: 'Giới thiệu',
   },
   en: {
     home: 'Home', projects: 'Projects', posts: 'Posts', members: 'Members', join: 'Join', skip: 'Skip to content', theme: 'Switch between light and dark',
@@ -56,7 +56,7 @@ const T = {
     valuesH: 'What we value',
     valuesList: [['Build real things', 'Working software over slides and promises.'], ['Learn in the open', 'Make mistakes where others can see them, and fix them there too.'], ['Help each other up', 'Those who know pass it on to those arriving.'], ['Ship, then tell the story', 'Put the work out, then share how it was made.']],
     contact: 'Contact', apply: 'Apply to join', based: 'Based in',
-    work: 'Selected work', journal: 'Journal', ctaH: 'Start building with us.',
+    work: 'Selected work', journal: 'Journal', ctaH: 'Start building with us.', demo: 'Demo video', overview: 'Overview',
   },
 } as const;
 const other = (l: Lang): Lang => (l === 'vi' ? 'en' : 'vi');
@@ -70,7 +70,7 @@ const app = new Hono<E>();
 app.use(async (c, next) => {
   await next();
   const h = c.res.headers;
-  if (!h.has('Content-Security-Policy')) h.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+  if (!h.has('Content-Security-Policy')) h.set('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https:; base-uri 'none'; form-action 'none'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; frame-ancestors 'none'");
   h.set('X-Content-Type-Options', 'nosniff'); h.set('Referrer-Policy', 'strict-origin-when-cross-origin'); h.set('Strict-Transport-Security', 'max-age=31536000');
   if (!h.has('Cache-Control')) h.set('Cache-Control', c.res.status === 200 ? 'public, max-age=60' : 'no-store');
 });
@@ -108,7 +108,7 @@ function Page(c: Context<E>, { l, path, title, desc, image, article, children }:
 }
 
 const ProjectItem = ({ p, l, lead }: { p: Project; l: Lang; lead?: boolean }) => {
-  const href = p.site || p.repo || `/${l}/projects`;
+  const href = `/${l}/projects/${p.id}`;
   return <article class={lead ? 'project lead reveal' : 'project reveal'}>
     {p.image && <span class="shot"><img src={p.image} alt={`${T[l].shot} ${p.name}`} loading={lead ? 'eager' : 'lazy'} width="1280" height="800" /></span>}
     <div><h3><a href={href}>{p.name}</a></h3><p>{pick(p, 'summary', l)}</p>
@@ -123,7 +123,7 @@ app.get('/', (c) => c.redirect('/en'));
 app.get('/media/:id', serveMedia);
 app.get('/robots.txt', (c) => c.text(`User-agent: *\nAllow: /\nSitemap: ${c.env.PUBLIC_URL}/sitemap.xml\n`));
 app.get('/sitemap.xml', async (c) => {
-  const ps = await posts(c, 1000), paths = ['', '/about', '/projects', '/posts', '/members', '/join', ...ps.map((p) => `/posts/${p.slug}`)];
+  const ps = await posts(c, 1000), pr = await projects(c), paths = ['', '/about', '/projects', '/posts', '/members', '/join', ...pr.map((p) => `/projects/${p.id}`), ...ps.map((p) => `/posts/${p.slug}`)];
   return c.body(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.flatMap((p) => ['vi', 'en'].map((l) => `<url><loc>${c.env.PUBLIC_URL}/${l}${p}</loc></url>`)).join('')}</urlset>`, 200, { 'Content-Type': 'application/xml; charset=utf-8' });
 });
 
@@ -162,6 +162,22 @@ site.get('/about', (c) => {
   </> });
 });
 site.get('/projects', async (c) => { const l = lang(c), t = T[l], pr = await projects(c); return Page(c, { l, path: '/projects', title: t.projects, desc: t.projDesc, children: <><Head h={t.projects} p={t.projDesc} /><section class="wrap"><div class="projects">{pr.map((p, i) => <ProjectItem p={p} l={l} lead={i === 0} />)}</div></section></> }); });
+site.get('/projects/:id', async (c) => {
+  const l = lang(c), t = T[l];
+  const p = await c.env.DB.prepare('SELECT * FROM projects WHERE id=? AND visible=1').bind(c.req.param('id')).first<Project>();
+  if (!p) return c.notFound();
+  const embed = p.video ? videoEmbed(p.video) : null, body = pick(p, 'body', l);
+  return Page(c, { l, path: `/projects/${p.id}`, title: p.name, desc: pick(p, 'summary', l), image: p.image || undefined, children: <>
+    <Head h={p.name} p={pick(p, 'summary', l)} />
+    <section class="wrap project-detail">
+      <p class="actions"><a class="back" href={`/${l}/projects`}>{t.allProjects}</a>{p.repo && <a class="button ghost" href={p.repo}>{t.source}</a>}{p.site && <a class="button" href={p.site}>{t.visit}</a>}</p>
+      {embed
+        ? <div class="embed reveal"><iframe src={embed} title={`${t.demo} — ${p.name}`} loading="lazy" allow="fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
+        : p.image && <span class="cover reveal"><img src={p.image} alt={`${t.shot} ${p.name}`} width="1280" height="800" /></span>}
+      {body && <div class="prose reveal" lang={l}>{raw(renderMarkdown(body))}</div>}
+    </section>
+  </> });
+});
 site.get('/posts', async (c) => { const l = lang(c), t = T[l], po = await posts(c, 200); return Page(c, { l, path: '/posts', title: t.posts, desc: t.postDesc, children: <><Head h={t.posts} p={t.postDesc} /><section class="wrap">{po.length ? <ol class="posts">{po.map((p) => <PostRow p={p} l={l} />)}</ol> : <p class="empty">{t.noPosts}</p>}</section></> }); });
 site.get('/posts/:slug', async (c) => {
   const l = lang(c), t = T[l], p = await c.env.DB.prepare(`SELECT p.*, u.name AS author FROM posts p JOIN users u ON u.id=p.author_id WHERE p.slug=? AND ${PUBLISHED}`).bind(c.req.param('slug')).first<Post>();

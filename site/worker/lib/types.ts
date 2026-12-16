@@ -16,5 +16,5 @@ export type Member = {
 };
 export type Project = {
   id: string; name: string; summary_vi: string; summary_en: string; image: string; repo: string; site: string;
-  visible: number; position: number;
+  body_vi: string; body_en: string; video: string; visible: number; position: number;
 };

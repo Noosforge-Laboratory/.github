@@ -9,7 +9,7 @@ type Status = 'draft' | 'review' | 'published';
 type Row = { id: string; slug: string; title_vi: string; title_en: string; status: Status; author: string; updated_at: string };
 type Post = { slug: string; title_vi: string; title_en: string; excerpt_vi: string; excerpt_en: string; body_vi: string; body_en: string; cover: string; tags: string[]; status: Status; version: number; can_edit: boolean; published_at?: string | null };
 type Member = { github_id: number; login: string; avatar: string; name: string; role_vi: string; role_en: string; focus_vi: string; focus_en: string; bio_vi: string; bio_en: string; link: string; visible: number | boolean; in_org: number; position: number };
-type Project = { id: string; name: string; summary_vi: string; summary_en: string; image: string; repo: string; site: string; visible: number | boolean; position: number };
+type Project = { id: string; name: string; summary_vi: string; summary_en: string; image: string; repo: string; site: string; body_vi: string; body_en: string; video: string; visible: number | boolean; position: number };
 
 const STATUS: Record<Status, string> = { draft: 'Bản nháp', review: 'Chờ duyệt', published: 'Đã xuất bản' };
 const when = (s: string) => new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(s));
@@ -141,7 +141,7 @@ function Members({ me }: { me: Me }) {
         <Field label="Giới thiệu (tiếng Việt)" value={v.bio_vi} onChange={str(set('bio_vi'))} area max={600} /><Field label="Giới thiệu (tiếng Anh)" value={v.bio_en} onChange={str(set('bio_en'))} area max={600} />
         <Order value={v.position} onChange={set('position') as unknown as (n: number) => void} /></div><Check label="Hiện trên website" value={v.visible} onChange={set('visible') as unknown as (b: boolean) => void} /></>}</Edit>}</li>)}</ul></>;
 }
-const NEW_PROJECT: Project = { id: '', name: '', summary_vi: '', summary_en: '', image: '', repo: '', site: '', visible: true, position: 100 };
+const NEW_PROJECT: Project = { id: '', name: '', summary_vi: '', summary_en: '', image: '', repo: '', site: '', body_vi: '', body_en: '', video: '', visible: true, position: 100 };
 function Projects() {
   const { data, error, load } = useLoad<Project[]>('/projects'), [open, setOpen] = useState<string>(), [err, setErr] = useState('');
   if (!data) return <Wait error={error} retry={load} />;
@@ -150,7 +150,10 @@ function Projects() {
     {isNew && <Field label="Mã dự án" hint="Chữ thường không dấu, số, gạch ngang. Không đổi được sau này." value={v.id} onChange={str(set('id'))} max={60} />}<Field label="Tên" value={v.name} onChange={str(set('name'))} max={80} />
     <Field label="Mô tả (tiếng Việt)" value={v.summary_vi} onChange={str(set('summary_vi'))} area max={400} /><Field label="Mô tả (tiếng Anh)" value={v.summary_en} onChange={str(set('summary_en'))} area max={400} />
     <Field label="Link mã nguồn" hint="Để trống nếu mã nguồn không công khai." value={v.repo} onChange={str(set('repo'))} /><Field label="Link trang web" value={v.site} onChange={str(set('site'))} />
-    <ImageField label="Ảnh giao diện" value={v.image} onChange={str(set('image'))} /><Order value={v.position} onChange={set('position') as unknown as (n: number) => void} /></div><Check label="Hiện trên website" value={v.visible} onChange={set('visible') as unknown as (b: boolean) => void} /></>}</Edit>;
+    <ImageField label="Ảnh giao diện" value={v.image} onChange={str(set('image'))} /><Order value={v.position} onChange={set('position') as unknown as (n: number) => void} /></div>
+    <Field label="Link video demo" hint="Link YouTube hoặc Vimeo. Hiện trên trang chi tiết dự án." value={v.video} onChange={str(set('video'))} />
+    <div className="two"><Field label="Mô tả chi tiết (tiếng Việt)" hint="Markdown. Hiện trên trang riêng của dự án." value={v.body_vi} onChange={str(set('body_vi'))} area max={8000} /><Field label="Mô tả chi tiết (tiếng Anh)" hint="Markdown." value={v.body_en} onChange={str(set('body_en'))} area max={8000} /></div>
+    <Check label="Hiện trên website" value={v.visible} onChange={set('visible') as unknown as (b: boolean) => void} /></>}</Edit>;
   return <><div className="title"><h1>Dự án</h1><button type="button" onClick={() => toggle('+')}>Thêm dự án</button></div>{err && <p className="alert" role="alert">{err}</p>}{open === '+' && form(NEW_PROJECT, true)}
     {!data.length && <p className="soft">Chưa có dự án nào.</p>}
     <ul className="list">{data.map((p) => <li key={p.id}><div className="item"><div><strong>{p.name}</strong><small>{p.summary_vi}</small></div><span className={`status ${p.visible ? 'published' : 'draft'}`}>{p.visible ? 'Đang hiện' : 'Đang ẩn'}</span>

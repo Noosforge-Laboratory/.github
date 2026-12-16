@@ -10,6 +10,23 @@ export function imageType(b: Uint8Array): string | null {
   if (at(0, 'RIFF') && at(8, 'WEBP')) return 'image/webp';
   return null;
 }
+/** Only a real YouTube/Vimeo watch link becomes an embed URL; everything else is rejected, so no arbitrary URL is ever framed. */
+export function videoEmbed(raw: string): string | null {
+  let u: URL;
+  try { u = new URL(raw.trim()); } catch { return null; }
+  if (u.protocol !== 'https:') return null;
+  const host = u.hostname.replace(/^www\./, '');
+  const yt = (id: string) => /^[\w-]{11}$/.test(id) ? `https://www.youtube-nocookie.com/embed/${id}` : null;
+  const vm = (id: string) => /^\d{6,12}$/.test(id) ? `https://player.vimeo.com/video/${id}` : null;
+  if (host === 'youtube.com' || host === 'm.youtube.com') {
+    const v = u.searchParams.get('v'); if (v) return yt(v);
+    const m = u.pathname.match(/^\/embed\/([^/]+)$/); if (m) return yt(m[1]);
+  }
+  if (host === 'youtu.be') { const m = u.pathname.match(/^\/([^/]+)$/); if (m) return yt(m[1]); }
+  if (host === 'vimeo.com') { const m = u.pathname.match(/^\/(\d+)$/); if (m) return vm(m[1]); }
+  if (host === 'player.vimeo.com') { const m = u.pathname.match(/^\/video\/(\d+)$/); if (m) return vm(m[1]); }
+  return null;
+}
 export async function serveMedia<E extends { Bindings: Env }>(c: Context<E>) {
   const row = await c.env.DB.prepare('SELECT type, data FROM media WHERE id = ?').bind(c.req.param('id') ?? '').first<{ type: string; data: number[] }>();
   if (!row) return c.text('Not found', 404);
