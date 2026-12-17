@@ -174,14 +174,14 @@
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cols * CW, rows * CH);
         ctx.font = '13px "NF Draw", "JetBrains Mono", ui-monospace, Menlo, monospace'; ctx.textBaseline = 'top'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
         let live = rings.length > 0;
-        // One colour only: the core scrambles at full strength, the tail cools along the density ramp.
+        // One colour, kept faint so it never competes with the text: the core scrambles, the tail cools along the density ramp.
         {
           for (let i = 0; i < heat.length; i++) {
             const h = heat[i]; if (h < .04) { if (h) heat[i] = 0; continue; }
             const core = h > .8;
             const x = (i % cols) * CW + CW / 2, y = Math.floor(i / cols) * CH + 2;
-            if (core) { ctx.globalAlpha = 1; ctx.fillText(HOT[(Math.random() * HOT.length) | 0], x, y); }
-            else { ctx.globalAlpha = Math.min(.6, h * .8); ctx.fillText(RAMP[Math.min(RAMP.length - 1, Math.floor(h * RAMP.length * 1.08))], x, y); }
+            if (core) { ctx.globalAlpha = .45; ctx.fillText(HOT[(Math.random() * HOT.length) | 0], x, y); }
+            else { ctx.globalAlpha = Math.min(.28, h * .34); ctx.fillText(RAMP[Math.min(RAMP.length - 1, Math.floor(h * RAMP.length * 1.08))], x, y); }
           }
         }
         for (let i = 0; i < heat.length; i++) if (heat[i]) { heat[i] *= .935; live = true; }
