@@ -89,9 +89,11 @@ function Posts({ me }: { me: Me }) {
     {me.user.role === 'admin' && n > 0 && f !== 'review' && <p className="tip">Có {n} bài đang chờ bạn duyệt. <button type="button" className="link" onClick={() => setF('review')}>Xem các bài này</button></p>}
     <div className="row"><label htmlFor="f">Trạng thái</label><select id="f" value={f} onChange={(e) => setF(e.target.value as Status | '')}><option value="">Tất cả</option>{Object.entries(STATUS).map(([x, v]) => <option key={x} value={x}>{v}</option>)}</select>
       <label htmlFor="k">Loại</label><select id="k" value={k} onChange={(e) => setK(e.target.value as Kind | '')}><option value="">Tất cả</option>{Object.entries(KINDS).map(([x, v]) => <option key={x} value={x}>{v[0]}</option>)}</select></div>
-    {rows.length ? <div className="scroll"><table><thead><tr><th>Tiêu đề</th><th>Loại</th><th>Trạng thái</th><th>Tác giả</th><th>Cập nhật</th></tr></thead><tbody>{rows.map((r) => <tr key={r.id}><td><a href={`#/posts/${r.id}`}>{r.title_vi || r.title_en}</a>{!!r.pinned && <small>Đang ghim ở trang chủ</small>}</td><td><KindTag k={r.kind} /></td><td><span className={`status ${r.status}`}>{STATUS[r.status]}</span></td><td>{r.author}</td><td className="num">{when(r.updated_at)}</td></tr>)}</tbody></table></div>
+    {rows.length ? <div className="scroll"><table className="cards"><thead><tr><th>Tiêu đề</th><th>Loại</th><th>Trạng thái</th><th>Tác giả</th><th>Cập nhật</th></tr></thead><tbody>{rows.map((r) => <tr key={r.id}><td className="lead"><a href={`#/posts/${r.id}`}>{r.title_vi || r.title_en}</a>{!!r.pinned && <small>Đang ghim ở trang chủ</small>}</td><td><KindTag k={r.kind} /></td><td><span className={`status ${r.status}`}>{STATUS[r.status]}</span></td><td data-l="Tác giả">{r.author}</td><td className="num" data-l="Cập nhật">{when(r.updated_at)}</td></tr>)}</tbody></table></div>
       : <p className="soft">{f || k ? 'Không có bài nào khớp bộ lọc này.' : 'Chưa có bài viết nào. Hãy bắt đầu bằng một điều bạn vừa học được.'}</p>}</>;
 }
+/** Phones and small tablets: the sidebar becomes a menu and side panels fold. */
+const narrow = matchMedia('(max-width: 60rem)');
 const EMPTY: Post = { slug: '', title_vi: '', title_en: '', excerpt_vi: '', excerpt_en: '', body_vi: '', body_en: '', cover: '', tags: [], kind: 'article', project_id: '', pinned: false, status: 'draft', version: 1, can_edit: true };
 function Editor({ id, me, kind = 'article' }: { id: string; me: Me; kind?: Kind }) {
   const isNew = id === 'new', [p, setP] = useState<Post | undefined>(isNew ? { ...EMPTY, kind, body_vi: OUTLINE[kind][0], body_en: OUTLINE[kind][1] } : undefined), [error, setError] = useState('');
@@ -131,7 +133,7 @@ function Editor({ id, me, kind = 'article' }: { id: string; me: Me; kind?: Kind 
         <div className={html === undefined ? '' : 'split'}><textarea id="body" ref={body} className="body" value={text} onChange={(e) => set(`body_${l}`)(e.target.value)} disabled={ro} aria-describedby="md" />
           {html !== undefined && <div className="preview" aria-label="Xem trước" dangerouslySetInnerHTML={{ __html: html || '<p>Chưa có nội dung.</p>' }} />}</div>
         <small id="md">Viết bằng Markdown: # mục lớn, ## mục nhỏ, **đậm**, [chữ](https://link), - danh sách, - [ ] việc cần làm, ```console cho khối lệnh, ```text cho sơ đồ, &gt; **Lưu ý:** cho ghi chú. Các mục lớn tự thành mục lục.</small></div>
-    </div><aside>
+    </div><aside><details className="setup" open={!narrow.matches || undefined}><summary>Thiết lập bài</summary><div>
       <div className="field"><label htmlFor="kind">Loại bài</label><select id="kind" value={p.kind} disabled={ro} onChange={(e) => set('kind')(e.target.value)}>{Object.entries(KINDS).map(([x, v]) => <option key={x} value={x}>{v[0]}</option>)}</select><small>{KINDS[p.kind][1]}</small></div>
       <div className="field"><label htmlFor="proj">Thuộc dự án</label><select id="proj" value={p.project_id} disabled={ro} onChange={(e) => set('project_id')(e.target.value)}><option value="">Không gắn dự án</option>{(names.data ?? []).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select><small>Bài sẽ hiện ở trang của dự án đó.</small></div>
       {admin && <label className="check"><input type="checkbox" checked={p.pinned} disabled={ro} onChange={(e) => { mark(); setP((o) => ({ ...o!, pinned: e.target.checked })); }} />Ghim lên đầu trang chủ</label>}
@@ -140,7 +142,7 @@ function Editor({ id, me, kind = 'article' }: { id: string; me: Me; kind?: Kind 
       <ImageField label="Ảnh bìa" value={p.cover} onChange={set('cover')} disabled={ro} />
       {p.status === 'published' && <p><a href={`${publicUrl}/${l}/posts/${p.slug}`} target="_blank" rel="noreferrer">Mở bài trên website</a></p>}
       {p.can_edit && !isNew && <p><button type="button" className="link danger" disabled={s.busy} onClick={() => { if (confirm('Xoá vĩnh viễn bài viết này? Không thể khôi phục.')) void s.run(async () => { await api(`/posts/${id}`, 'DELETE'); dirty = false; go('/posts'); }); }}>Xoá bài viết</button></p>}
-    </aside></div>
+    </div></details></aside></div>
     {p.can_edit && <div className="bar"><button className={admin || p.status === 'review' ? 'plain' : ''} disabled={s.busy}>{p.status === 'published' ? 'Lưu và cập nhật website' : 'Lưu'}</button>
       {!admin && p.status === 'draft' && <button type="button" className="plain" disabled={s.busy} onClick={() => status('review', 'Đã gửi. Quản trị viên sẽ đọc và duyệt bài.')}>Gửi duyệt</button>}
       {admin && p.status !== 'published' && <button type="button" disabled={s.busy} onClick={() => status('published', 'Đã xuất bản.')}>Xuất bản</button>}
@@ -258,7 +260,7 @@ const ACTION: Record<string, string> = { login: 'Đăng nhập', 'post.create': 
 function Log() {
   const { data, error, load } = useLoad<{ at: string; login: string; action: string; target: string }[]>('/audit');
   if (!data) return <Wait error={error} retry={load} />;
-  return <><h1>Nhật ký</h1><p className="soft">200 thao tác gần nhất.</p><div className="scroll"><table><thead><tr><th>Thời gian</th><th>Người làm</th><th>Việc</th><th>Đối tượng</th></tr></thead><tbody>{data.map((r, i) => <tr key={i}><td className="num">{when(r.at)}</td><td>{r.login}</td><td>{ACTION[r.action] ?? r.action}</td><td>{r.target}</td></tr>)}</tbody></table></div></>;
+  return <><h1>Nhật ký</h1><p className="soft">200 thao tác gần nhất.</p><div className="scroll"><table className="cards"><thead><tr><th>Việc</th><th>Người làm</th><th>Thời gian</th></tr></thead><tbody>{data.map((r, i) => <tr key={i}><td className="lead">{ACTION[r.action] ?? r.action}{r.target && <small>{r.target}</small>}</td><td data-l="Người làm">{r.login}</td><td className="num" data-l="Thời gian">{when(r.at)}</td></tr>)}</tbody></table></div></>;
 }
 
 /* ---------- Shell ---------- */
@@ -268,7 +270,9 @@ function Login({ error }: { error?: string }) {
   return <main className="login"><span className="logo" aria-hidden="true" /><h1>Noosforge Admin</h1><p>Nơi thành viên Noosforge viết bài và quản lý website.</p>{(error || LOGIN_ERR[q]) && <p className="alert" role="alert">{error || LOGIN_ERR[q]}</p>}<a className="button" href="/api/auth/login">Đăng nhập bằng GitHub</a></main>;
 }
 function App() {
-  const [me, setMe] = useState<Me | null>(), [n, setN] = useState<Counts>(), [err, setErr] = useState(''), [route, setRoute] = useState(location.hash.slice(1) || '/'), cur = useRef(location.hash);
+  const [me, setMe] = useState<Me | null>(), [n, setN] = useState<Counts>(), [err, setErr] = useState(''), [route, setRoute] = useState(location.hash.slice(1) || '/'), cur = useRef(location.hash), [menu, setMenu] = useState(false), body = useRef<HTMLElement>(null);
+  useEffect(() => { setMenu(false); }, [route]);
+  useEffect(() => { if (body.current) body.current.inert = menu; document.documentElement.classList.toggle('menu-open', menu); if (!menu) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenu(false); }; addEventListener('keydown', k); return () => removeEventListener('keydown', k); }, [menu]);
   useEffect(() => { api<Me>('/me').then((m) => { setCsrf(m.csrf); publicUrl = m.publicUrl; setMe(m); }, (e: Error & { status?: number }) => { if (e.status !== 401) setErr(e.message); setMe(null); }); }, []);
   useEffect(() => { const h = () => { if (location.hash === cur.current) return; if (!leaveOk()) { history.replaceState(null, '', cur.current || '#/posts'); return; } dirty = false; cur.current = location.hash; setRoute(location.hash.slice(1) || '/'); scrollTo(0, 0); }; addEventListener('hashchange', h); return () => removeEventListener('hashchange', h); }, []);
   const count = useCallback(() => { api<Counts>('/overview').then(setN, () => undefined); }, []);
@@ -278,7 +282,9 @@ function App() {
   const admin = me.user.role === 'admin', nav = [['/', 'Tổng quan'], ['/posts', 'Bài viết'], ...(admin ? [['/inbox', n?.messages ? `Hộp thư (${n.messages})` : 'Hộp thư'], ['/members', 'Thành viên'], ['/projects', 'Dự án'], ['/settings', 'Nội dung trang'], ['/log', 'Nhật ký']] : [])] as [string, string][];
   const id = route.match(/^\/posts\/([\w-]+)$/)?.[1], fresh = route.match(/^\/new\/(article|announcement|product|solution|member)$/)?.[1] as Kind | undefined;
   const page = fresh ? <Editor key={`new-${fresh}`} id="new" me={me} kind={fresh} /> : id ? <Editor key={id} id={id} me={me} /> : route === '/' ? <Home me={me} n={n} /> : admin && route === '/inbox' ? <Inbox changed={count} /> : admin && route === '/members' ? <Members me={me} /> : admin && route === '/projects' ? <Projects /> : admin && route === '/settings' ? <Settings /> : admin && route === '/log' ? <Log /> : <Posts me={me} />;
-  return <div className="shell"><header><a className="brand" href="#/"><span className="logo" aria-hidden="true" />Noosforge</a><nav aria-label="Quản lý">{nav.map(([h, n]) => <a key={h} href={`#${h}`} aria-current={(h === '/' ? route === '/' : route.startsWith(h) || (h === '/posts' && route.startsWith('/new/'))) ? 'page' : undefined}>{n}</a>)}</nav>
-    <div className="who"><a href={publicUrl} target="_blank" rel="noreferrer">Xem website</a><span>{me.user.name}<small>{admin ? 'Quản trị viên' : 'Thành viên'}</small></span><button type="button" className="link" onClick={() => { if (leaveOk()) { dirty = false; api('/auth/logout', 'POST').finally(() => location.assign('/')); } }}>Đăng xuất</button></div></header><main>{page}</main></div>;
+  const on = (h: string) => (h === '/' ? route === '/' : route.startsWith(h) || (h === '/posts' && route.startsWith('/new/')));
+  return <div className="shell"><header><a className="brand" href="#/"><span className="logo" aria-hidden="true" />Noosforge</a><span className="here">{nav.find(([h]) => on(h))?.[1]}</span><button type="button" className={menu ? 'menu-btn x' : 'menu-btn'} aria-expanded={menu} aria-controls="drawer" aria-label={menu ? 'Đóng menu' : 'Mở menu'} onClick={() => setMenu(!menu)}><span /><span /></button>
+    <div id="drawer" className={menu ? 'drawer open' : 'drawer'}><nav aria-label="Quản lý">{nav.map(([h, n]) => <a key={h} href={`#${h}`} aria-current={on(h) ? 'page' : undefined} onClick={() => setMenu(false)}>{n}</a>)}</nav>
+    <div className="who"><a href={publicUrl} target="_blank" rel="noreferrer">Xem website</a><span>{me.user.name}<small>{admin ? 'Quản trị viên' : 'Thành viên'}</small></span><button type="button" className="link" onClick={() => { if (leaveOk()) { dirty = false; api('/auth/logout', 'POST').finally(() => location.assign('/')); } }}>Đăng xuất</button></div></div></header><main ref={body}>{page}</main></div>;
 }
 createRoot(document.getElementById('root')!).render(<App />);
