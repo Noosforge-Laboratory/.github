@@ -136,12 +136,12 @@
       zooms.forEach((a) => a.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); big.src = a.href; big.alt = a.querySelector('img')?.alt ?? ''; dlg.showModal(); }));
     }
 
-    // An ASCII shadow under the page: characters gather where the pointer or a finger passes, scramble at the centre,
+    // An ASCII layer over the page: characters gather where the pointer or a finger passes, scramble at the centre,
     // thin out along a density ramp as they cool, and a click sends a ring of characters outwards.
     if (!reduce) {
       const cv = document.createElement('canvas'), ctx = cv.getContext('2d'), RAMP = ' .·:-=+*#%@', HOT = '01<>/\\[]{}#$%&*+=_@', CW = 12, CH = 18;
       cv.className = 'trail'; cv.setAttribute('aria-hidden', 'true'); document.body.prepend(cv);
-      let cols = 0, rows = 0, heat = new Float32Array(0), raf = 0, ink = '#fff', hot = '#f55', dpr = 0, R = 9, lx = -1, ly = -1;
+      let cols = 0, rows = 0, heat = new Float32Array(0), raf = 0, dpr = 0, R = 9, lx = -1, ly = -1;
       const rings = [];
       const size = () => {
         // Only a change of width or pixel ratio rebuilds the grid: on phones the height changes whenever the address bar slides.
@@ -153,11 +153,6 @@
         cv.style.width = cols * CW + 'px'; cv.style.height = rows * CH + 'px';
       };
       // The layer sits above the page in difference mode, so white glyphs invert what is under them and read on both themes.
-      const colours = () => {
-        ink = '#fff'; const h = (getComputedStyle(root).getPropertyValue('--hot').trim() || '#ff5d62').slice(1);
-        // On the light theme the page is white, so draw the complement: difference turns it back into the hot red.
-        hot = root.dataset.theme === 'light' ? '#' + (0xffffff - parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h, 16)).toString(16).padStart(6, '0') : '#' + h;
-      };
       const put = (x, y, v) => { if (x < 0 || y < 0 || x >= cols || y >= rows) return; const k = y * cols + x; if (v > heat[k]) heat[k] = v; };
       const disc = (px, py, rad) => {
         const cx = px / CW, cy = py / CH, rx = rad * CH / CW;
@@ -166,9 +161,9 @@
           const d = Math.hypot((x + .5 - cx) * CW, (y + .5 - cy) * CH) / (rad * CH); if (d < 1) put(x, y, Math.min(1, 1.12 * Math.pow(1 - d, 1.15)));
         }
       };
-      const wake = () => { if (!raf) { colours(); raf = requestAnimationFrame(frame); } };
+      const wake = () => { if (!raf) raf = requestAnimationFrame(frame); };
       const frame = (now) => {
-        // Click rings: a thin band of hot cells that grows and fades.
+        // Click rings: a thin band of bright cells that grows and fades.
         for (let i = rings.length - 1; i >= 0; i--) {
           const g = rings[i], t = (now - g.t) / 900; if (t >= 1) { rings.splice(i, 1); continue; }
           const rad = 1 + t * 20, band = .9, cx = g.x / CW, cy = g.y / CH, rx = (rad + band) * CH / CW, a = 1 - t;
@@ -177,16 +172,15 @@
           }
         }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cols * CW, rows * CH);
-        ctx.font = '13px "NF Draw", "JetBrains Mono", ui-monospace, Menlo, monospace'; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+        ctx.font = '13px "NF Draw", "JetBrains Mono", ui-monospace, Menlo, monospace'; ctx.textBaseline = 'top'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
         let live = rings.length > 0;
-        // Two passes so the fill colour changes only once: the cooling ramp in ink, then the scrambling core in the hot colour.
-        for (let pass = 0; pass < 2; pass++) {
-          ctx.fillStyle = pass ? hot : ink;
+        // One colour only: the core scrambles at full strength, the tail cools along the density ramp.
+        {
           for (let i = 0; i < heat.length; i++) {
             const h = heat[i]; if (h < .04) { if (h) heat[i] = 0; continue; }
-            const core = h > .8; if (core !== !!pass) continue;
+            const core = h > .8;
             const x = (i % cols) * CW + CW / 2, y = Math.floor(i / cols) * CH + 2;
-            if (core) { ctx.globalAlpha = .85; ctx.fillText(HOT[(Math.random() * HOT.length) | 0], x, y); }
+            if (core) { ctx.globalAlpha = 1; ctx.fillText(HOT[(Math.random() * HOT.length) | 0], x, y); }
             else { ctx.globalAlpha = Math.min(.6, h * .8); ctx.fillText(RAMP[Math.min(RAMP.length - 1, Math.floor(h * RAMP.length * 1.08))], x, y); }
           }
         }
@@ -203,8 +197,7 @@
         for (let s = 1; s <= steps; s++) disc(lx + (px - lx) * s / steps, ly + (py - ly) * s / steps, rad);
         lx = px; ly = py; wake();
       };
-      size(); addEventListener('resize', size); colours();
-      document.getElementById('theme')?.addEventListener('click', () => requestAnimationFrame(colours));
+      size(); addEventListener('resize', size);
       document.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') move(e.clientX, e.clientY); }, { passive: true });
       document.addEventListener('pointerdown', (e) => { rings.push({ x: e.clientX, y: e.clientY, t: performance.now() }); if (rings.length > 6) rings.shift(); wake(); }, { passive: true });
       // Leaving the window, or a scroll moving the page under a still pointer, must not draw a line from the old spot.
