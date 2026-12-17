@@ -136,42 +136,83 @@
       zooms.forEach((a) => a.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); big.src = a.href; big.alt = a.querySelector('img')?.alt ?? ''; dlg.showModal(); }));
     }
 
-    // An ASCII shadow under the page: characters appear where the pointer or a finger passes, densest at the centre, and fade out behind it.
+    // An ASCII shadow under the page: characters gather where the pointer or a finger passes, scramble at the centre,
+    // thin out along a density ramp as they cool, and a click sends a ring of characters outwards.
     if (!reduce) {
-      const cv = document.createElement('canvas'), ctx = cv.getContext('2d'), RAMP = ' .·:-=+*#%@', CW = 12, CH = 18;
+      const cv = document.createElement('canvas'), ctx = cv.getContext('2d'), RAMP = ' .·:-=+*#%@', HOT = '01<>/\\[]{}#$%&*+=_@', CW = 12, CH = 18;
       cv.className = 'trail'; cv.setAttribute('aria-hidden', 'true'); document.body.prepend(cv);
-      let cols = 0, rows = 0, heat = new Float32Array(0), raf = 0, ink = '#fff', dpr = 1, R = 13;
+      let cols = 0, rows = 0, heat = new Float32Array(0), raf = 0, ink = '#fff', hot = '#f55', dpr = 0, R = 9, lx = -1, ly = -1;
+      const rings = [];
       const size = () => {
-        // Only a change of width rebuilds the grid: on phones the height changes whenever the address bar slides.
-        const c = Math.ceil(innerWidth / CW), r = Math.ceil(Math.max(innerHeight, screen.height || 0) / CH); if (c === cols && r === rows) return;
-        dpr = Math.min(devicePixelRatio || 1, 2); cols = c; rows = r; heat = new Float32Array(cols * rows); R = innerWidth < 700 ? 8 : 13;
+        // Only a change of width or pixel ratio rebuilds the grid: on phones the height changes whenever the address bar slides.
+        const d = Math.min(devicePixelRatio || 1, 2), c = Math.ceil(innerWidth / CW), r = Math.ceil(Math.max(innerHeight, screen.height || 0) / CH);
+        if (c === cols && r === rows && d === dpr) return;
+        dpr = d; cols = c; rows = r; heat = new Float32Array(cols * rows); R = innerWidth < 700 ? 6 : 9;
         cv.width = cols * CW * dpr; cv.height = rows * CH * dpr;
+        // The CSS size must match the grid, or a scaled screen (125 %, 150 %, Retina) stretches the canvas and the shadow drifts away from the pointer.
+        cv.style.width = cols * CW + 'px'; cv.style.height = rows * CH + 'px';
       };
-      const frame = () => {
-        let live = false;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cols * CW, rows * CH);
-        ctx.font = '12px "NF Draw", "JetBrains Mono", ui-monospace, Menlo, monospace'; ctx.textBaseline = 'top'; ctx.fillStyle = ink;
-        for (let i = 0; i < heat.length; i++) {
-          const h = heat[i]; if (h < .03) { heat[i] = 0; continue; }
-          live = true; heat[i] = h * .95;
-          ctx.globalAlpha = Math.min(.7, h * .85); ctx.fillText(RAMP[Math.min(RAMP.length - 1, Math.floor(h * RAMP.length))], (i % cols) * CW, Math.floor(i / cols) * CH + 3);
+      // The layer sits above the page in difference mode, so white glyphs invert what is under them and read on both themes.
+      const colours = () => {
+        ink = '#fff'; const h = (getComputedStyle(root).getPropertyValue('--hot').trim() || '#ff5d62').slice(1);
+        // On the light theme the page is white, so draw the complement: difference turns it back into the hot red.
+        hot = root.dataset.theme === 'light' ? '#' + (0xffffff - parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h, 16)).toString(16).padStart(6, '0') : '#' + h;
+      };
+      const put = (x, y, v) => { if (x < 0 || y < 0 || x >= cols || y >= rows) return; const k = y * cols + x; if (v > heat[k]) heat[k] = v; };
+      const disc = (px, py, rad) => {
+        const cx = px / CW, cy = py / CH, rx = rad * CH / CW;
+        for (let y = Math.max(0, Math.floor(cy - rad)); y <= Math.min(rows - 1, Math.ceil(cy + rad)); y++) for (let x = Math.max(0, Math.floor(cx - rx)); x <= Math.min(cols - 1, Math.ceil(cx + rx)); x++) {
+          // Cells are taller than wide, so distances are measured in pixels to keep the shadow round.
+          const d = Math.hypot((x + .5 - cx) * CW, (y + .5 - cy) * CH) / (rad * CH); if (d < 1) put(x, y, Math.min(1, 1.12 * Math.pow(1 - d, 1.15)));
         }
+      };
+      const wake = () => { if (!raf) { colours(); raf = requestAnimationFrame(frame); } };
+      const frame = (now) => {
+        // Click rings: a thin band of hot cells that grows and fades.
+        for (let i = rings.length - 1; i >= 0; i--) {
+          const g = rings[i], t = (now - g.t) / 900; if (t >= 1) { rings.splice(i, 1); continue; }
+          const rad = 1 + t * 20, band = .9, cx = g.x / CW, cy = g.y / CH, rx = (rad + band) * CH / CW, a = 1 - t;
+          for (let y = Math.max(0, Math.floor(cy - rad - band)); y <= Math.min(rows - 1, Math.ceil(cy + rad + band)); y++) for (let x = Math.max(0, Math.floor(cx - rx)); x <= Math.min(cols - 1, Math.ceil(cx + rx)); x++) {
+            const d = Math.abs(Math.hypot((x + .5 - cx) * CW, (y + .5 - cy) * CH) / CH - rad); if (d < band) put(x, y, .8 * a * (1 - d / band));
+          }
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cols * CW, rows * CH);
+        ctx.font = '13px "NF Draw", "JetBrains Mono", ui-monospace, Menlo, monospace'; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+        let live = rings.length > 0;
+        // Two passes so the fill colour changes only once: the cooling ramp in ink, then the scrambling core in the hot colour.
+        for (let pass = 0; pass < 2; pass++) {
+          ctx.fillStyle = pass ? hot : ink;
+          for (let i = 0; i < heat.length; i++) {
+            const h = heat[i]; if (h < .04) { if (h) heat[i] = 0; continue; }
+            const core = h > .8; if (core !== !!pass) continue;
+            const x = (i % cols) * CW + CW / 2, y = Math.floor(i / cols) * CH + 2;
+            if (core) { ctx.globalAlpha = .85; ctx.fillText(HOT[(Math.random() * HOT.length) | 0], x, y); }
+            else { ctx.globalAlpha = Math.min(.6, h * .8); ctx.fillText(RAMP[Math.min(RAMP.length - 1, Math.floor(h * RAMP.length * 1.08))], x, y); }
+          }
+        }
+        for (let i = 0; i < heat.length; i++) if (heat[i]) { heat[i] *= .935; live = true; }
+        ctx.globalAlpha = 1;
         raf = live ? requestAnimationFrame(frame) : 0;
       };
-      const stamp = (px, py) => {
-        const cx = px / CW, cy = py / CH;
-        for (let y = Math.max(0, Math.floor(cy - R)); y <= Math.min(rows - 1, Math.ceil(cy + R)); y++) for (let x = Math.max(0, Math.floor(cx - R * 1.5)); x <= Math.min(cols - 1, Math.ceil(cx + R * 1.5)); x++) {
-          // Cells are taller than wide, so distances are measured in pixels to keep the shadow round.
-          const d = Math.hypot((x + .5 - cx) * CW, (y + .5 - cy) * CH) / (R * CH); if (d >= 1) continue;
-          const v = Math.pow(1 - d, 1.4), k = y * cols + x; if (v > heat[k]) heat[k] = v;
-        }
-        if (!raf) { ink = getComputedStyle(root).getPropertyValue('--ink').trim() || '#fff'; raf = requestAnimationFrame(frame); }
+      // Stamp along the path since the last event, so a fast flick leaves a solid stroke instead of separate blots.
+      const move = (px, py) => {
+        if (lx < 0) { lx = px; ly = py; }
+        const dist = Math.hypot(px - lx, py - ly), steps = Math.max(1, Math.ceil(dist / (CW * 1.5)));
+        // Faster strokes are a little wider and hotter.
+        const rad = R * Math.min(1.35, .85 + dist / 260);
+        for (let s = 1; s <= steps; s++) disc(lx + (px - lx) * s / steps, ly + (py - ly) * s / steps, rad);
+        lx = px; ly = py; wake();
       };
-      size(); addEventListener('resize', size);
-      document.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') stamp(e.clientX, e.clientY); }, { passive: true });
+      size(); addEventListener('resize', size); colours();
+      document.getElementById('theme')?.addEventListener('click', () => requestAnimationFrame(colours));
+      document.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') move(e.clientX, e.clientY); }, { passive: true });
+      document.addEventListener('pointerdown', (e) => { rings.push({ x: e.clientX, y: e.clientY, t: performance.now() }); if (rings.length > 6) rings.shift(); wake(); }, { passive: true });
+      // Leaving the window, or a scroll moving the page under a still pointer, must not draw a line from the old spot.
+      document.addEventListener('mouseout', (e) => { if (!e.relatedTarget) lx = ly = -1; });
+      addEventListener('scroll', () => { lx = ly = -1; }, { passive: true });
       // Touch events keep arriving while the page scrolls under the finger; pointer events stop there.
-      const touch = (e) => { const t = e.touches[0]; if (t) stamp(t.clientX, t.clientY); };
-      document.addEventListener('touchstart', touch, { passive: true }); document.addEventListener('touchmove', touch, { passive: true });
+      const touch = (e) => { const t = e.touches[0]; if (t) move(t.clientX, t.clientY); };
+      document.addEventListener('touchstart', (e) => { lx = ly = -1; touch(e); }, { passive: true }); document.addEventListener('touchmove', touch, { passive: true });
     }
 
     // Long pages: a reading-progress line and a way back to the top.
