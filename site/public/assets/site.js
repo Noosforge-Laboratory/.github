@@ -11,6 +11,22 @@
       try { localStorage.setItem('theme', root.dataset.theme); } catch { /* private mode */ }
     });
 
+    // Phones: the menu button opens the navigation as a full-screen dialog (focus trap and Escape come with it).
+    const phone = matchMedia('(max-width: 56rem)'), mb = document.getElementById('menu'), mp = document.getElementById('menu-panel');
+    if (mb && mp && mp.showModal) {
+      mb.addEventListener('click', () => { mp.showModal(); mb.setAttribute('aria-expanded', 'true'); root.classList.add('menu-open'); });
+      mp.addEventListener('close', () => { mb.setAttribute('aria-expanded', 'false'); root.classList.remove('menu-open'); mb.focus(); });
+      mp.querySelector('.menu-close')?.addEventListener('click', () => mp.close());
+      mp.addEventListener('click', (e) => { if (e.target instanceof Element && e.target.closest('a')) mp.close(); });
+      phone.addEventListener('change', (e) => { if (!e.matches && mp.open) mp.close(); });
+    }
+    // Phones: "on this page" starts folded and folds again after a jump.
+    const fold = document.querySelector('.toc details');
+    if (fold) {
+      const sync = () => { fold.open = !phone.matches; }; sync(); phone.addEventListener('change', sync);
+      fold.addEventListener('click', (e) => { if (phone.matches && e.target instanceof Element && e.target.closest('a')) fold.open = false; });
+    }
+
     // Scroll-reveal: stagger siblings within a group, reveal once.
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const items = [...document.querySelectorAll('.reveal')];
@@ -120,18 +136,20 @@
       zooms.forEach((a) => a.addEventListener('click', (e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); big.src = a.href; big.alt = a.querySelector('img')?.alt ?? ''; dlg.showModal(); }));
     }
 
-    // An ASCII shadow under the page: characters appear where the pointer passes, densest at its centre, and fade out behind it.
-    if (!reduce && matchMedia('(hover: hover) and (pointer: fine)').matches) {
-      const cv = document.createElement('canvas'), ctx = cv.getContext('2d'), RAMP = ' .·:-=+*#%@', CW = 12, CH = 18, R = 13;
+    // An ASCII shadow under the page: characters appear where the pointer or a finger passes, densest at the centre, and fade out behind it.
+    if (!reduce) {
+      const cv = document.createElement('canvas'), ctx = cv.getContext('2d'), RAMP = ' .·:-=+*#%@', CW = 12, CH = 18;
       cv.className = 'trail'; cv.setAttribute('aria-hidden', 'true'); document.body.prepend(cv);
-      let cols = 0, rows = 0, heat = new Float32Array(0), raf = 0, ink = '#fff', dpr = 1;
+      let cols = 0, rows = 0, heat = new Float32Array(0), raf = 0, ink = '#fff', dpr = 1, R = 13;
       const size = () => {
-        dpr = Math.min(devicePixelRatio || 1, 2); cols = Math.ceil(innerWidth / CW); rows = Math.ceil(innerHeight / CH); heat = new Float32Array(cols * rows);
-        cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+        // Only a change of width rebuilds the grid: on phones the height changes whenever the address bar slides.
+        const c = Math.ceil(innerWidth / CW), r = Math.ceil(Math.max(innerHeight, screen.height || 0) / CH); if (c === cols && r === rows) return;
+        dpr = Math.min(devicePixelRatio || 1, 2); cols = c; rows = r; heat = new Float32Array(cols * rows); R = innerWidth < 700 ? 8 : 13;
+        cv.width = cols * CW * dpr; cv.height = rows * CH * dpr;
       };
       const frame = () => {
         let live = false;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, innerWidth, innerHeight);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, cols * CW, rows * CH);
         ctx.font = '12px "NF Draw", "JetBrains Mono", ui-monospace, Menlo, monospace'; ctx.textBaseline = 'top'; ctx.fillStyle = ink;
         for (let i = 0; i < heat.length; i++) {
           const h = heat[i]; if (h < .03) { heat[i] = 0; continue; }
@@ -140,17 +158,20 @@
         }
         raf = live ? requestAnimationFrame(frame) : 0;
       };
-      size(); addEventListener('resize', size);
-      document.addEventListener('pointermove', (e) => {
-        if (e.pointerType !== 'mouse') return;
-        const cx = e.clientX / CW, cy = e.clientY / CH;
+      const stamp = (px, py) => {
+        const cx = px / CW, cy = py / CH;
         for (let y = Math.max(0, Math.floor(cy - R)); y <= Math.min(rows - 1, Math.ceil(cy + R)); y++) for (let x = Math.max(0, Math.floor(cx - R * 1.5)); x <= Math.min(cols - 1, Math.ceil(cx + R * 1.5)); x++) {
           // Cells are taller than wide, so distances are measured in pixels to keep the shadow round.
           const d = Math.hypot((x + .5 - cx) * CW, (y + .5 - cy) * CH) / (R * CH); if (d >= 1) continue;
           const v = Math.pow(1 - d, 1.4), k = y * cols + x; if (v > heat[k]) heat[k] = v;
         }
         if (!raf) { ink = getComputedStyle(root).getPropertyValue('--ink').trim() || '#fff'; raf = requestAnimationFrame(frame); }
-      }, { passive: true });
+      };
+      size(); addEventListener('resize', size);
+      document.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') stamp(e.clientX, e.clientY); }, { passive: true });
+      // Touch events keep arriving while the page scrolls under the finger; pointer events stop there.
+      const touch = (e) => { const t = e.touches[0]; if (t) stamp(t.clientX, t.clientY); };
+      document.addEventListener('touchstart', touch, { passive: true }); document.addEventListener('touchmove', touch, { passive: true });
     }
 
     // Long pages: a reading-progress line and a way back to the top.

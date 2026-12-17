@@ -304,4 +304,11 @@ describe('team, policies and documentation pages', () => {
     expect(vi).toContain('src="https://github.com/le-van-mau.png?size=240"');
     expect(en).toMatch(/<dt>Class of<\/dt><dd>2027<\/dd>/);
   });
+  it('ships a phone menu with every destination and the language switch', async () => {
+    const html = await (await page('/vi/about')).text(), panel = html.slice(html.indexOf('<dialog id="menu-panel"'), html.indexOf('</dialog>'));
+    expect(html).toMatch(/<button type="button" id="menu"[^>]*aria-controls="menu-panel"[^>]*aria-expanded="false"/);
+    for (const h of ['/vi"', '/vi/about"', '/vi/projects"', '/vi/posts"', '/vi/members"', '/vi/join"', '/vi/contact"', '/en/about"']) expect(panel).toContain(`href="${h}`);
+    expect(panel).toMatch(/href="\/vi\/about" aria-current="page"/);
+    expect(html).toContain('viewport-fit=cover');
+  });
 });

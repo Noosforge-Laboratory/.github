@@ -108,6 +108,7 @@ const K = {
   vi: {
     kind: { article: 'Bài viết', announcement: 'Thông báo', product: 'Sản phẩm mới', solution: 'Giải pháp', member: 'Thành viên' } as Record<string, string>,
     tabs: { '': 'Tất cả', article: 'Bài viết', announcement: 'Thông báo', product: 'Sản phẩm', solution: 'Giải pháp', member: 'Thành viên' } as Record<string, string>,
+    menu: 'Menu', close: 'Đóng menu', home: 'Trang chủ',
     news: 'Tin mới', newsH: 'Điều vừa diễn ra ở Noosforge', allNews: 'Tất cả tin', flash: 'Mới', none: 'Chưa có bài nào thuộc loại này.', filter: 'Lọc bài viết',
     author: 'Tác giả', aboutProject: 'Về dự án', stackH: 'Chúng tôi xây bằng', building: 'Đang xây', buildingH: 'Những gì đang được làm', faq: 'Câu hỏi thường gặp', read: 'Đọc', progress: 'Tiến độ đọc', top: 'Lên đầu trang',
     faqs: [['Tôi có cần kinh nghiệm không?', 'Không. Bạn cần tò mò và đủ kiên nhẫn để làm xong một việc nhỏ. Người review sẽ giải thích vì sao, chứ không chỉ nói phải sửa gì.'], ['Làm việc bằng ngôn ngữ nào?', 'Tiếng Việt và tiếng Anh. Code, issue và review dùng ngôn ngữ nào cũng được.'], ['Công việc có công khai không?', 'Có. Mã nguồn, thảo luận và tiến độ nằm trên GitHub, nên phần bạn đóng góp hiện dưới tên của chính bạn.'], ['Tôi đăng ký thế nào?', 'Điền form đăng ký, hoặc đơn giản là mở một pull request ở dự án bạn thích.']],
@@ -115,6 +116,7 @@ const K = {
   en: {
     kind: { article: 'Article', announcement: 'Announcement', product: 'New product', solution: 'Solution', member: 'Member news' } as Record<string, string>,
     tabs: { '': 'All', article: 'Articles', announcement: 'Announcements', product: 'Products', solution: 'Solutions', member: 'Members' } as Record<string, string>,
+    menu: 'Menu', close: 'Close menu', home: 'Home',
     news: 'News', newsH: 'What is happening at Noosforge', allNews: 'All news', flash: 'New', none: 'Nothing of this kind has been published yet.', filter: 'Filter posts',
     author: 'Author', aboutProject: 'About the project', stackH: 'We build with', building: 'In progress', buildingH: 'What is being built', faq: 'Common questions', read: 'Read', progress: 'Reading progress', top: 'Back to top',
     faqs: [['Do I need experience?', 'No. You need curiosity and the patience to finish one small task. Reviewers explain why, not only what to change.'], ['Which language do you work in?', 'English and Vietnamese. Code, issues and reviews can be in either.'], ['Is the work public?', 'Yes. The code, the discussion and the progress live on GitHub, so what you contribute appears under your own name.'], ['How do I apply?', 'Fill in the application form, or simply open a pull request on a project you like.']],
@@ -147,7 +149,7 @@ async function Page(c: Context<E>, { l, path, title, desc, image, article, s: gi
   const img = new URL(image || '/img/og.jpg', base).href;
   return c.html(<>{raw('<!doctype html>')}<html lang={l}>
     <head>
-      <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+      <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
       <title>{full}</title><meta name="description" content={desc} />
       <link rel="canonical" href={`${base}/${l}${path}`} />
       <link rel="alternate" hreflang="vi" href={`${base}/vi${path}`} /><link rel="alternate" hreflang="en" href={`${base}/en${path}`} />
@@ -165,8 +167,16 @@ async function Page(c: Context<E>, { l, path, title, desc, image, article, s: gi
         <div class="tools">
           <a href={`/${other(l)}${path}`} hreflang={other(l)} lang={other(l)}>{l === 'vi' ? 'English' : 'Tiếng Việt'}</a>
           <button type="button" id="theme" aria-label={t.theme} title={t.theme}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path class="half" d="M12 3.5a8.5 8.5 0 0 1 0 17z" /></svg></button>
+          <button type="button" id="menu" class="menu-btn" aria-haspopup="dialog" aria-controls="menu-panel" aria-expanded="false" aria-label={K[l].menu}><span></span><span></span></button>
         </div>
       </div></header>
+      {/* Phones: the whole navigation in one full-screen panel. Without JavaScript the links stay in the header. */}
+      <dialog id="menu-panel" class="menu" aria-label={K[l].menu}>
+        <div class="menu-top"><a class="brand" href={`/${l}`}><span class="logo" aria-hidden="true"></span><span>Noosforge</span></a><button type="button" class="menu-close" aria-label={K[l].close}><span></span><span></span></button></div>
+        <nav aria-label={K[l].menu}>{[['', K[l].home] as const, ...nav].map(([h, n], i) => <a href={`/${l}${h}`} aria-current={(h ? path.startsWith(h) : path === '') ? 'page' : undefined}><small>{String(i).padStart(2, '0')}</small>{n}</a>)}</nav>
+        <div class="menu-foot"><a class="lang" href={`/${other(l)}${path}`} hreflang={other(l)} lang={other(l)}>{l === 'vi' ? 'English' : 'Tiếng Việt'}</a>
+          <p>{s.email && <a href={`mailto:${s.email}`}>{s.email}</a>}<a href={org}>GitHub</a>{s.facebook_url && <a href={s.facebook_url} rel="noopener">Facebook</a>}</p></div>
+      </dialog>
       <main id="main">{children}</main>
       <footer><div class="wrap cols">
         <div class="about"><pre class="ascii logo-art" aria-hidden="true">{ASCII_LOGO}</pre><p>{pick(s, 'motto', l)}</p></div>
@@ -285,7 +295,7 @@ site.get('/about', async (c) => {
 });
 site.get('/projects', async (c) => { const l = lang(c), t = T[l], pr = await projects(c); return Page(c, { l, path: '/projects', title: t.projects, desc: t.projDesc, children: <><Head h={t.projects} p={t.projDesc} at="projects" /><section class="wrap"><div class="projects">{pr.map((p, i) => <ProjectItem p={p} l={l} lead={i === 0} />)}</div></section></> }); });
 const Doc = ({ toc, html, l, hl }: { toc: TocItem[]; html: string; l: Lang; hl: Lang }) => <div class={toc.length > 1 ? 'doc-grid' : 'doc-grid solo'}>
-  {toc.length > 1 && <nav class="toc" aria-label={U[l].toc}><p>{U[l].toc}</p><ol>{toc.map((t) => <li class={`d${t.depth}`}><a href={`#${t.id}`}>{t.text}</a></li>)}</ol></nav>}
+  {toc.length > 1 && <nav class="toc" aria-label={U[l].toc}><details open><summary>{U[l].toc}<small>{String(toc.filter((t) => t.depth === 2).length).padStart(2, '0')}</small></summary><ol>{toc.map((t) => <li class={`d${t.depth}`}><a href={`#${t.id}`}>{t.text}</a></li>)}</ol></details></nav>}
   <div class="prose numbered" lang={hl}>{raw(html)}</div></div>;
 const shotsOf = (p: Project): string[] => { try { const v: unknown = JSON.parse(p.gallery); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && safeUrl(x, true) === x) : []; } catch { return []; } };
 site.get('/projects/:id', async (c) => {
