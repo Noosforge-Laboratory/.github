@@ -114,7 +114,8 @@ async function syncMembers(c: Ctx, gh: (p: string) => Promise<Response>, org: st
   await db.batch([
     ...all.map((m) => db.prepare(`INSERT INTO members (github_id, login, avatar, name) VALUES (?,?,?,?)
       ON CONFLICT(github_id) DO UPDATE SET login=excluded.login, avatar=excluded.avatar, in_org=1`).bind(m.id, m.login, m.avatar_url, m.login)),
-    db.prepare('UPDATE members SET in_org=0, visible=0 WHERE github_id NOT IN (SELECT value FROM json_each(?))').bind(ids),
+    // Members added by hand have a negative id and are not GitHub's to remove.
+    db.prepare('UPDATE members SET in_org=0, visible=0 WHERE github_id > 0 AND github_id NOT IN (SELECT value FROM json_each(?))').bind(ids),
     db.prepare('DELETE FROM sessions WHERE user_id NOT IN (SELECT value FROM json_each(?))').bind(ids),
   ]);
 }

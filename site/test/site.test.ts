@@ -1,7 +1,8 @@
 import { applyD1Migrations, env as rawEnv } from 'cloudflare:test';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import admin from '../worker/admin';
-import { renderMarkdown, safeUrl } from '../worker/lib/markdown';
+import { formToken, salt } from '../worker/lib/contact';
+import { renderDoc, renderMarkdown, safeUrl } from '../worker/lib/markdown';
 import { sha256 } from '../worker/lib/auth';
 import www from '../worker/www';
 import type { Env } from '../worker/lib/types';
@@ -20,7 +21,7 @@ const make = async (who: Who, o = {}) => (await (await call(who, 'POST', '/api/p
 
 beforeAll(() => applyD1Migrations(env.DB, env.TEST_MIGRATIONS));
 beforeEach(async () => {
-  await env.DB.batch(['sessions', 'posts', 'media', 'members', 'audit_log', 'users'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(['sessions', 'posts', 'media', 'messages', 'project_members', 'members', 'audit_log', 'users'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   for (const [n, [id, role]] of Object.entries(USERS)) {
     await env.DB.prepare('INSERT INTO users (id,login,name,role,last_login_at) VALUES (?,?,?,?,?)').bind(id, n, n, role, '2026-01-01').run();
     await env.DB.prepare('INSERT INTO sessions VALUES (?,?,?,?)').bind(await sha256(n), id, 'good', '2099-01-01').run();
@@ -131,13 +132,183 @@ describe('GitHub sign-in', () => {
 
 describe('public pages', () => {
   it('render in both languages with strict headers', async () => {
-    for (const p of ['', '/projects', '/posts', '/members', '/join']) for (const l of ['vi', 'en']) { const r = await page(`/${l}${p}`); expect(r.status, l + p).toBe(200); expect(await r.text()).toContain(`<html lang="${l}"`); expect(r.headers.get('content-security-policy')).toContain("script-src 'self'"); }
+    for (const p of ['', '/about', '/projects', '/posts', '/members', '/join']) for (const l of ['vi', 'en']) { const r = await page(`/${l}${p}`); expect(r.status, l + p).toBe(200); expect(await r.text()).toContain(`<html lang="${l}"`); expect(r.headers.get('content-security-policy')).toContain("script-src 'self'"); }
+    expect(await (await page('/en/about')).text()).toContain('What Noosforge is');
     expect((await page('/vi/khong-co')).status).toBe(404);
-    expect((await page('/', { 'Accept-Language': 'en-US,en;q=0.9' })).headers.get('location')).toBe('/en'); expect((await page('/')).headers.get('location')).toBe('/vi');
+    expect((await page('/', { 'Accept-Language': 'vi' })).headers.get('location')).toBe('/en'); expect((await page('/')).headers.get('location')).toBe('/en');
+  });
+  it('shows a project detail page and only embeds allowed video hosts', async () => {
+    const proj = (o = {}) => ({ id: 'demo-proj', name: 'Demo Project', summary_vi: 'Tóm tắt', summary_en: 'Summary', image: '', repo: '', site: '', body_vi: 'Chi tiết **đậm**', body_en: 'Details', video: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', visible: true, position: 1, ...o });
+    expect((await call(as('boss'), 'POST', '/api/projects', proj())).status).toBe(201);
+    const r = await page('/en/projects/demo-proj');
+    expect(r.status).toBe(200);
+    const html = await r.text();
+    expect(html).toContain('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+    expect(html).toContain('Details');
+    expect(r.headers.get('content-security-policy')).toContain('frame-src https://www.youtube-nocookie.com https://player.vimeo.com');
+    expect((await page('/en/projects/khong-co')).status).toBe(404);
+    // an arbitrary or hostile video URL is rejected, never framed
+    expect((await call(as('boss'), 'PUT', '/api/projects/demo-proj', proj({ video: 'https://evil.test/x' }))).status).toBe(400);
   });
   it('escapes stored text', async () => {
     const id = await make(as('boss'), { title_vi: '<script>x</script>', excerpt_vi: '"><img src=x>' });
     await call(as('boss'), 'POST', `/api/posts/${id}/status`, { status: 'published', version: 1 });
     for (const p of ['/vi', '/vi/posts', '/vi/posts/bai-dau', '/vi/rss.xml']) { const h = await (await page(p)).text(); expect(h).not.toContain('<script>x'); expect(h).not.toContain('"><img src=x>'); }
+  });
+});
+
+describe('contact form', () => {
+  const send = async (o: Record<string, string> = {}, ip = '203.0.113.7', age = 10_000) => {
+    const body = new URLSearchParams({ kind: 'partner', name: 'Lan', email: 'lan@example.org', org: 'Example School', body: 'Chúng tôi muốn hợp tác <b>cùng</b> Noosforge.', t: await formToken(await salt(env.DB), Date.now() - age), ...o });
+    return www.request('https://www.test/vi/contact', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'CF-Connecting-IP': ip }, body }, env);
+  };
+  const stored = async () => (await env.DB.prepare('SELECT * FROM messages').all<{ body: string; sender: string; kind: string }>()).results;
+
+  it('stores a message for admins only, without keeping the address it came from', async () => {
+    const form = await page('/en/contact?kind=security');
+    expect(form.headers.get('cache-control')).toBe('no-store');
+    expect(form.headers.get('content-security-policy')).toContain("form-action 'self'");
+    expect(await form.text()).toMatch(/value="security" checked/);
+    const r = await send();
+    expect(r.status).toBe(303);
+    expect(r.headers.get('location')).toBe('/vi/contact?sent=1');
+    const rows = await stored();
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.sender).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(rows)).not.toContain('203.0.113.7');
+    expect((await call(as('an'), 'GET', '/api/messages')).status).toBe(403);
+    const inbox = await (await call(as('boss'), 'GET', '/api/messages')).json<{ id: string; body: string; status: string; sender?: string }[]>();
+    expect(inbox[0]).toMatchObject({ body: 'Chúng tôi muốn hợp tác <b>cùng</b> Noosforge.', status: 'new' });
+    expect(inbox[0]!.sender).toBeUndefined();
+    expect((await call(as('boss'), 'PUT', `/api/messages/${inbox[0]!.id}`, { status: 'handled' })).status).toBe(200);
+    expect((await call(as('boss'), 'DELETE', `/api/messages/${inbox[0]!.id}`)).status).toBe(200);
+    expect(await stored()).toHaveLength(0);
+  });
+  it('turns away scripts: a filled trap, a missing or instant token, and bad fields', async () => {
+    expect((await send({ website: 'https://spam.example' })).status).toBe(303); // told it worked
+    expect((await send({ t: '' })).status).toBe(422);
+    expect((await send({ t: `${Date.now() - 10_000}.${'0'.repeat(64)}` })).status).toBe(422);
+    expect((await send({}, '203.0.113.7', 100)).status).toBe(422);
+    const bad = await send({ email: 'not-an-address', body: 'ngắn' });
+    expect(bad.status).toBe(422);
+    const html = await bad.text();
+    expect(html).toContain('aria-invalid="true"');
+    expect(html).toContain('value="Lan"'); // what was typed is kept
+    expect(await stored()).toHaveLength(0);
+  });
+  it('limits one sender per hour and shows what a visitor typed only as text', async () => {
+    for (let i = 0; i < 5; i++) expect((await send()).status).toBe(303);
+    const sixth = await send({ name: '<img src=x onerror=alert(1)>' });
+    expect(sixth.status).toBe(429);
+    expect(await sixth.text()).not.toContain('<img src=x');
+    expect((await send({}, '198.51.100.9')).status).toBe(303); // another sender is not affected
+    expect(await stored()).toHaveLength(6);
+  });
+});
+
+describe('team, policies and documentation pages', () => {
+  it('serves each policy in both languages and a current security.txt', async () => {
+    for (const p of ['privacy', 'disclosure', 'conduct', 'terms']) for (const l of ['vi', 'en']) {
+      const r = await page(`/${l}/${p}`);
+      expect(r.status, `${l}/${p}`).toBe(200);
+      const html = await r.text();
+      expect(html).not.toContain('{{');
+      expect(html).toContain('class="toc"');
+    }
+    const txt = await (await page('/.well-known/security.txt')).text();
+    expect(txt).toContain('Contact: https://www.noosforge.workers.dev/en/contact?kind=security');
+    expect(txt).toContain('Policy: https://www.noosforge.workers.dev/en/disclosure');
+    const expires = Date.parse(/Expires: (\S+)/.exec(txt)![1]!);
+    expect(expires).toBeGreaterThan(Date.now() + 100 * 864e5);
+    expect(expires).toBeLessThan(Date.now() + 365 * 864e5);
+    expect(Object.keys(await (await call(as('boss'), 'GET', '/api/settings')).json<Record<string, string>>())).not.toContain('_salt');
+  });
+  it('gives headings ids apart from the page\'s own, lists them, and keeps code as text', () => {
+    const { html, toc } = renderDoc('# Phạm vi\n\n## Bước một\n\n# Phạm vi\n\n### Sâu\n\n```console\n$ echo "<script>"\n```\n\n# theme');
+    expect(toc.map((t) => [t.id, t.depth])).toEqual([['s-pham-vi', 2], ['s-buoc-mot', 3], ['s-pham-vi-2', 2], ['s-theme', 2]]);
+    expect(html).toContain('<h2 id="s-pham-vi">Phạm vi</h2>');
+    expect(html).toContain('<h4>Sâu</h4>');
+    expect(html).toContain('<figure class="code" data-lang="console"><figcaption>console</figcaption><pre><code>$ echo &quot;&lt;script&gt;&quot;</code></pre></figure>');
+    expect(renderMarkdown('# A')).toBe('<h2>A</h2>\n'); // short text elsewhere gets no ids
+  });
+  it('shows a published post as a document with a table of contents, grouped in the index', async () => {
+    const id = await make(as('boss'), { slug: 'so-tay', tags: ['security'], body_vi: '# Mở đầu\n\nA\n\n# Quy trình\n\nB' });
+    const other = await make(as('boss'), { slug: 'ghi-chep', tags: ['vision'], title_vi: 'Ghi chép' });
+    for (const x of [id, other]) expect((await call(as('boss'), 'POST', `/api/posts/${x}/status`, { status: 'published', version: 1 })).status).toBe(200);
+    const html = await (await page('/vi/posts/so-tay')).text();
+    expect(html).toContain('<a href="#s-quy-trinh">Quy trình</a>');
+    expect(html).toContain('<h2 id="s-quy-trinh">');
+    const index = await (await page('/vi/posts')).text();
+    expect(index).toContain('class="chapters"');
+    expect(index.indexOf('Sổ tay bảo mật')).toBeLessThan(index.indexOf('Ghi chép của lab'));
+    expect(index).not.toContain('Nội dung bí mật'); // lists never carry the article text
+  });
+  it('keeps hand-added members through a GitHub sync and shows only what was filled in', async () => {
+    const { id } = await (await call(as('boss'), 'POST', '/api/members', { name: 'Trần Thị B' })).json<{ id: number }>();
+    expect(id).toBeLessThan(0);
+    const m = { name: 'Trần Thị B', role_vi: 'Thiết kế', role_en: 'Design', focus_vi: '', focus_en: '', bio_vi: '', bio_en: '', link: '', photo: '', email: 'b@example.org', website: 'https://b.example.org', facebook: '', linkedin: '', visible: true, position: 1 };
+    expect((await call(as('boss'), 'PUT', `/api/members/${id}`, { ...m, website: 'javascript:alert(1)' })).status).toBe(400);
+    expect((await call(as('boss'), 'PUT', `/api/members/${id}`, m)).status).toBe(200);
+    await env.DB.prepare("INSERT INTO members (github_id, login, name, visible) VALUES (9, 'gone', 'gone', 1)").run();
+    // the statement the admin sign-in runs when GitHub's list no longer has someone
+    await env.DB.prepare('UPDATE members SET in_org=0, visible=0 WHERE github_id > 0 AND github_id NOT IN (SELECT value FROM json_each(?))').bind('[1]').run();
+    const html = await (await page('/en/members')).text();
+    expect(html).toContain('Trần Thị B');
+    expect(html).toContain('mailto:b@example.org');
+    expect(html).toContain('b.example.org');
+    expect(html).not.toContain('github.com/"'); // no GitHub link without a login
+    expect(html).not.toContain('gone');
+    expect((await call(as('boss'), 'DELETE', '/api/members/9')).status).toBe(404); // GitHub members leave through GitHub
+    expect((await call(as('boss'), 'DELETE', `/api/members/${id}`)).status).toBe(200);
+  });
+  it('shows a project with its screenshots, process, stack and contributors', async () => {
+    const { id } = await (await call(as('boss'), 'POST', '/api/members', { name: 'Lê C' })).json<{ id: number }>();
+    await env.DB.prepare('UPDATE members SET visible=1 WHERE github_id=?').bind(id).run();
+    const proj = (o = {}) => ({ id: 'case-proj', name: 'Case', summary_vi: '', summary_en: 'Summary', image: '', repo: '', site: '', body_vi: '', body_en: 'Overview', video: '', gallery: ['/media/one', 'https://img.example.org/two.png'], process_vi: '', process_en: '# Architecture', status: 'prototype', stack: 'Rust, QUIC', members: [{ member_id: id, role_vi: '', role_en: 'Maintainer' }, { member_id: 424242, role_vi: '', role_en: 'Ghost' }], visible: true, position: 1, ...o });
+    expect((await call(as('boss'), 'POST', '/api/projects', proj())).status).toBe(201);
+    expect((await call(as('boss'), 'PUT', '/api/projects/case-proj', proj({ gallery: ['http://plain.example.org/x.png'] }))).status).toBe(400);
+    expect((await call(as('boss'), 'PUT', '/api/projects/case-proj', proj({ status: 'world-class' }))).status).toBe(400);
+    const html = await (await page('/en/projects/case-proj')).text();
+    for (const x of ['href="/media/one"', 'https://img.example.org/two.png', '<h2>Architecture</h2>', 'Prototype', '<li>QUIC</li>', 'Lê C', 'Maintainer']) expect(html, x).toContain(x);
+    expect(html).not.toContain('Ghost'); // an id that is not a member is dropped
+    expect(await (await page('/en/members')).text()).toContain('href="/en/projects/case-proj"');
+    await call(as('boss'), 'DELETE', '/api/projects/case-proj');
+    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM project_members').first<number>('n'))).toBe(0);
+  });
+  it('publishes announcements and product news apart from articles, and only admins pin', async () => {
+    expect((await call(as('an'), 'POST', '/api/posts', post({ slug: 'la', kind: 'press-release' }))).status).toBe(400);
+    const mine = await make(as('an'), { slug: 'giai-phap', kind: 'solution', title_vi: 'Giải pháp của An', pinned: true });
+    expect((await (await call(as('an'), 'GET', `/api/posts/${mine}`)).json<{ pinned: boolean; kind: string }>())).toMatchObject({ pinned: false, kind: 'solution' });
+    const news = await make(as('boss'), { slug: 'ra-mat', kind: 'product', title_vi: 'Ra mắt bản mới', project_id: 'noosync', pinned: true });
+    const art = await make(as('boss'), { slug: 'bai-thuong', title_vi: 'Bài thường' });
+    for (const x of [mine, news, art]) expect((await call(as('boss'), 'POST', `/api/posts/${x}/status`, { status: 'published', version: 1 })).status).toBe(200);
+    const home = await (await page('/vi')).text();
+    expect(home).toMatch(/class="flash" href="\/vi\/posts\/ra-mat"/); // the pinned one leads
+    expect(home).toContain('id="news"');
+    const only = await (await page('/vi/posts?kind=solution')).text();
+    expect(only).toContain('Giải pháp của An');
+    expect(only).not.toContain('Bài thường');
+    expect(await (await page('/vi/posts?kind=nonsense')).text()).toContain('Bài thường'); // an unknown filter shows everything
+    expect(await (await page('/vi/projects/noosync')).text()).toContain('Ra mắt bản mới');
+    expect((await (await call(as('an'), 'GET', '/api/project-names')).json<{ id: string }[]>()).some((x) => x.id === 'noosync')).toBe(true);
+  });
+  it('shows what a hand-added member studies and their GitHub account', async () => {
+    const { id } = await (await call(as('boss'), 'POST', '/api/members', { name: 'Lê Văn Mẫu' })).json<{ id: number }>();
+    const base = { name: 'Lê Văn Mẫu', role_vi: '', role_en: '', focus_vi: '', focus_en: '', bio_vi: '', bio_en: '', link: '', photo: '', email: '', website: '', facebook: '', linkedin: '', visible: true, position: 5 };
+    expect((await call(as('boss'), 'PUT', `/api/members/${id}`, { ...base, github: 'https://github.com/mau' })).status).toBe(400); // a user name, not a link
+    expect((await call(as('boss'), 'PUT', `/api/members/${id}`, { ...base, github: 'le-van-mau', major_vi: 'An toàn thông tin', major_en: 'Information Security', school_vi: 'Đại học Mẫu', school_en: 'Example University', class_of: '2027' })).status).toBe(200);
+    const vi = await (await page('/vi/members')).text(), en = await (await page('/en/members')).text();
+    expect(vi).toContain('An toàn thông tin');
+    expect(vi).toContain('Đại học Mẫu');
+    expect(vi).toContain('href="https://github.com/le-van-mau"');
+    expect(vi).toContain('src="https://github.com/le-van-mau.png?size=240"');
+    expect(en).toMatch(/<dt>Class of<\/dt><dd>2027<\/dd>/);
+  });
+  it('ships a phone menu with every destination and the language switch', async () => {
+    const html = await (await page('/vi/about')).text(), panel = html.slice(html.indexOf('<dialog id="menu-panel"'), html.indexOf('</dialog>'));
+    expect(html).toMatch(/<button type="button" id="menu"[^>]*aria-controls="menu-panel"[^>]*aria-expanded="false"/);
+    for (const h of ['/vi"', '/vi/about"', '/vi/projects"', '/vi/posts"', '/vi/members"', '/vi/join"', '/vi/contact"', '/en/about"']) expect(panel).toContain(`href="${h}`);
+    expect(panel).toMatch(/href="\/vi\/about" aria-current="page"/);
+    expect(html).toContain('viewport-fit=cover');
   });
 });
