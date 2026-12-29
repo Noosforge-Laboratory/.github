@@ -27,7 +27,7 @@ Khi đóng góp, bạn đồng ý phát hành phần việc của mình theo gi�
 - Giữ các mục của mẫu theo đúng thứ tự. Mục thêm đặt giữa **Cách dùng** và **Giới hạn**. Phần dài chuyển sang `docs/`.
 - Viết câu ngắn, các bước làm theo được ngay. Nói rõ phần chưa chạy hoặc chưa thử.
 - Huy hiệu phải tự cập nhật (kiểm tra, phiên bản, giấy phép) và người đọc phải xem được. Không ghi tay số test đã đạt.
-- Phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/). Dự án có phiên bản thì giữ `CHANGELOG.md` theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/).
+- Phiên bản theo [Semantic Versioning](https://semver.org/lang/vi/). Dự án có phiên bản thì giữ `CHANGELOG.md` theo [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Kiểm tra: `python3 tools/check_readme.py ĐƯỜNG_DẪN_REPO --online`
 
 Mẫu này dựa trên ý tưởng của [Standard Readme](https://github.com/RichardLitt/standard-readme) và [community standards](https://docs.github.com/en/communities) của GitHub.
