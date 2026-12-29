@@ -37,7 +37,7 @@ Thành viên đăng nhập trang quản trị bằng GitHub. Chủ tổ chức l
 | [amazoo](https://github.com/Noosforge-Laboratory/amazoo) | Cửa hàng demo để thử NoosGuard |
 | [nooshome](https://github.com/Noosforge-Laboratory/nooshome) | Bảng điều khiển mạng nhà, máy chủ và portal của thành viên |
 | [noosforge-ci](https://github.com/Noosforge-Laboratory/noosforge-ci) | Bot kiểm tra CI tự chạy |
-| [noosmouse](https://github.com/Noosforge-Laboratory/noosmouse) | Điều khiển chuột bằng bàn phím trên Windows |
+| [noosmouse](https://github.com/Noosforge-Laboratory/noosmouse) | Điều khiển chuột bằng bàn phím trên Windows và Linux (GNOME) |
 
 ## Giấy phép
 
