@@ -16,8 +16,18 @@ By contributing you agree that your work is published under the project's licens
 
 ## Every repository needs
 
-- `README.md` in English and `README.vi.md` in Vietnamese, linked to each other
+- `README.md` in English and `README.vi.md` in Vietnamese, following [the template](README_TEMPLATE.md)
 - Screenshots of the interface, made with demo data
 - A `LICENSE` file
 - A CI workflow that runs on every pull request
 - No passwords, keys or customer data, in files or in history
+
+## Writing a README
+
+- Keep the sections of the template in the same order. Extra sections go between **Usage** and **Limits**. Move long details to `docs/`.
+- Write short sentences and steps that can be followed right away. Say what does not work or was not tested.
+- Badges must update themselves (checks, version, license) and must load for readers. Never type a number of passed tests by hand.
+- Versions follow [Semantic Versioning](https://semver.org). Projects with versions keep a `CHANGELOG.md` in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
+- Check it: `python3 tools/check_readme.py PATH_TO_REPO --online`
+
+The template follows the ideas of [Standard Readme](https://github.com/RichardLitt/standard-readme) and GitHub's [community standards](https://docs.github.com/en/communities).
