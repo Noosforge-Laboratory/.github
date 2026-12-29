@@ -58,7 +58,7 @@ class Check(unittest.TestCase):
         self.found("gone.png")
 
     def test_image_needs_alt(self):
-        self.edit(' alt=""', "")
+        self.edit(' alt="Project name"', "")
         self.found("alt text")
 
 

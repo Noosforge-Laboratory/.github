@@ -12,15 +12,16 @@ import urllib.parse
 import urllib.request
 
 SECTIONS = {
-    "README.md": ["Features", "Install", "Usage", "Limits", "Documentation", "Contributing", "Security", "License"],
-    "README.vi.md": ["Tính năng", "Cài đặt", "Cách dùng", "Giới hạn", "Tài liệu", "Đóng góp", "Bảo mật", "Giấy phép"],
+    "README.md": ["Features", "Architecture", "Install", "Usage", "Limits", "Documentation", "Contributing", "Security", "License"],
+    "README.vi.md": ["Tính năng", "Kiến trúc", "Cài đặt", "Cách dùng", "Giới hạn", "Tài liệu", "Đóng góp", "Bảo mật", "Giấy phép"],
 }
-SWITCH = {"README.md": "**English** · [Tiếng Việt](README.vi.md)", "README.vi.md": "[English](README.md) · **Tiếng Việt**"}
+SWITCH = {"README.md": '<a href="README.vi.md">', "README.vi.md": '<a href="README.md">'}
 STATUS = {"README.md": "> **Status:**", "README.vi.md": "> **Trạng thái:**"}
 FENCE = re.compile(r"^(```|~~~).*?^\1[ \t]*$", re.M | re.S)
 
 
 def headings(text):
+    text = re.sub(r"<h([1-6])\b[^>]*>(.*?)</h\1>", lambda m: "\n" + "#" * int(m[1]) + " " + m[2].strip() + "\n", text, flags=re.S)
     return [(len(m[1]), m[2].strip()) for m in re.finditer(r"^(#{1,6}) +(.+?) *#*$", text, re.M)]
 
 
@@ -34,6 +35,8 @@ def commands(text):
     """Code blocks without comments and spacing, so both languages must give the same commands."""
     blocks = []
     for m in FENCE.finditer(text):
+        if m[0].startswith("```mermaid"):                               # labels are translated
+            continue
         lines = (re.sub(r"(^|\s)#.*", "", line).strip() for line in m[0].splitlines()[1:-1])
         blocks.append([line for line in lines if line])
     return blocks
@@ -76,7 +79,7 @@ def check(repo, online=False):
         heads = headings(FENCE.sub("", raw))
         tops = [t for level, t in heads if level == 1]
         if len(tops) != 1:
-            bad(f"needs exactly one '# ' title, has {len(tops)}")
+            bad(f"needs exactly one title (h1), has {len(tops)}")
         for what, line in (("language switch", SWITCH[name]), ("status line", STATUS[name])):
             if line not in raw:
                 bad(f"no {what}: {line}")
@@ -90,7 +93,7 @@ def check(repo, online=False):
         for image, alt, target in links(text):
             url = urllib.parse.urlsplit(target)
             if image:
-                images.append(target)
+                images.append(bool(url.scheme))
                 if alt is None:
                     bad(f"image without alt text: {target}")
             if url.scheme or target.startswith("//"):
@@ -99,7 +102,7 @@ def check(repo, online=False):
                     bad(f"link does not open ({error}): {target}")
                 continue
             if not url.path:
-                if url.fragment not in {anchor(t) for _, t in heads} and f'id="{url.fragment}"' not in raw:
+                if urllib.parse.unquote(url.fragment) not in {anchor(t) for _, t in heads} and f'id="{url.fragment}"' not in raw:
                     bad(f"no heading for link: {target}")
                 continue
             path = (repo / urllib.parse.unquote(url.path)).resolve()

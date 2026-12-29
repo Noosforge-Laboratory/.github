@@ -24,9 +24,9 @@ By contributing you agree that your work is published under the project's licens
 
 ## Writing a README
 
-- Keep the sections of the template in the same order. Extra sections go between **Usage** and **Limits**. Move long details to `docs/`.
-- Write short sentences and steps that can be followed right away. Say what does not work or was not tested.
-- Badges must update themselves (checks, version, license) and must load for readers. Never type a number of passed tests by hand.
+- Keep the centered header, the quotes under it and the sections of the template in the same order. Extra sections go between **Usage** and **Limits**. Move long details to `docs/`.
+- Use tables for features and architecture, as NoosGuard and NoosPire do. Write short sentences and steps that can be followed right away. Say what does not work or was not tested.
+- Badges name the technology and the license, or update themselves. Never type a number of passed tests by hand.
 - Versions follow [Semantic Versioning](https://semver.org). Projects with versions keep a `CHANGELOG.md` in the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 - Check it: `python3 tools/check_readme.py PATH_TO_REPO --online`
 
