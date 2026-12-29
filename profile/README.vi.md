@@ -24,6 +24,11 @@ Noosforge là nơi người trẻ học hỏi và phát triển qua những dự
 
 Chúng tôi còn làm **NoosPire**, nền tảng theo dõi tài sản số và đánh giá bảo mật dựa trên bằng chứng. Mã nguồn hiện không công khai.
 
+Hai dự án nữa chưa công khai:
+
+- **NoosHome**: bảng điều khiển mạng nhà và máy chủ, tự chạy trên máy của bạn, có tiếng Việt và tiếng Anh
+- **noosmouse**: điều khiển chuột hoàn toàn bằng bàn phím trên Windows
+
 ## Tham gia
 
 Bắt đầu từ một việc nhỏ: sửa một lỗi chính tả, báo một lỗi, hoặc hỏi một câu. Xem [hướng dẫn đóng góp](https://github.com/Noosforge-Laboratory/.github/blob/main/CONTRIBUTING.vi.md).

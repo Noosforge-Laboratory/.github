@@ -24,6 +24,11 @@ Noosforge is a place for young people to learn and grow through real projects, A
 
 We also build **NoosPire**, which tracks digital assets and assesses their security from evidence. Its source is currently private.
 
+Two more projects are not public yet:
+
+- **NoosHome**: self-hosted home network and server console, in Vietnamese and English
+- **noosmouse**: control the mouse entirely from the keyboard on Windows
+
 ## Join
 
 Start small: fix a typo, report a bug, or ask a question. Read the [contributing guide](https://github.com/Noosforge-Laboratory/.github/blob/main/CONTRIBUTING.md).
