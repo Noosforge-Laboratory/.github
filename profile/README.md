@@ -25,7 +25,7 @@ Noosforge is a place for young people to learn and grow through real projects, A
 
 We also build **NoosPire**, which tracks digital assets and assesses their security from evidence. Its source is currently private.
 
-**noosmouse**, which controls the mouse entirely from the keyboard on Windows, is not public yet.
+[**noosmouse**](https://github.com/Noosforge-Laboratory/noosmouse) controls the mouse entirely from the keyboard on Windows.
 
 Members open the team's systems and put their own projects online at the [Noosforge Portal](https://portal.noosforge.workers.dev).
 
