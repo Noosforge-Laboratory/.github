@@ -25,7 +25,7 @@ Noosforge là nơi người trẻ học hỏi và phát triển qua những dự
 
 Chúng tôi còn làm **NoosPire**, nền tảng theo dõi tài sản số và đánh giá bảo mật dựa trên bằng chứng. Mã nguồn hiện không công khai.
 
-**noosmouse**, công cụ điều khiển chuột hoàn toàn bằng bàn phím trên Windows, chưa công khai.
+[**noosmouse**](https://github.com/Noosforge-Laboratory/noosmouse) điều khiển chuột hoàn toàn bằng bàn phím trên Windows.
 
 Thành viên mở các hệ thống của nhóm và đưa dự án của mình lên chạy tại [Noosforge Portal](https://portal.noosforge.workers.dev).
 
