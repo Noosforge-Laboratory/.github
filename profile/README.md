@@ -20,14 +20,14 @@ Noosforge is a place for young people to learn and grow through real projects, A
 <table>
 <tr><td width="50%" valign="top"><a href="https://github.com/Noosforge-Laboratory/noosguard"><img src="https://raw.githubusercontent.com/Noosforge-Laboratory/.github/main/profile/assets/noosguard.jpg" alt="NoosGuard"></a><br><b><a href="https://github.com/Noosforge-Laboratory/noosguard">NoosGuard</a></b><br>Stops payment fraud before the money moves, and explains why.</td><td width="50%" valign="top"><a href="https://github.com/Noosforge-Laboratory/noosync"><img src="https://raw.githubusercontent.com/Noosforge-Laboratory/.github/main/profile/assets/noosync.jpg" alt="NooSync"></a><br><b><a href="https://github.com/Noosforge-Laboratory/noosync">NooSync</a></b><br>Pairs your own computers and moves files between them, end-to-end encrypted.</td></tr>
 <tr><td width="50%" valign="top"><a href="https://github.com/Noosforge-Laboratory/nooscompute"><img src="https://raw.githubusercontent.com/Noosforge-Laboratory/.github/main/profile/assets/nooscompute.jpg" alt="NoosCompute"></a><br><b><a href="https://github.com/Noosforge-Laboratory/nooscompute">NoosCompute</a></b><br>Brings GPUs from Kaggle, Colab and your own machine into one place.</td><td width="50%" valign="top"><a href="https://github.com/Noosforge-Laboratory/amazoo"><img src="https://raw.githubusercontent.com/Noosforge-Laboratory/.github/main/profile/assets/amazoo.jpg" alt="Amazoo"></a><br><b><a href="https://github.com/Noosforge-Laboratory/amazoo">Amazoo</a></b><br>A complete demo store where NoosGuard is tried out.</td></tr>
+<tr><td width="50%" valign="top"><a href="https://github.com/Noosforge-Laboratory/nooshome"><img src="https://raw.githubusercontent.com/Noosforge-Laboratory/.github/main/profile/assets/nooshome.jpg" alt="NoosHome"></a><br><b><a href="https://github.com/Noosforge-Laboratory/nooshome">NoosHome</a></b><br>A console for your home network and server, and the portal where members run their projects.</td><td width="50%" valign="top"><a href="https://github.com/Noosforge-Laboratory/noosforge-ci"><img src="https://raw.githubusercontent.com/Noosforge-Laboratory/.github/main/profile/assets/noosforge-ci.jpg" alt="noosforge-ci"></a><br><b><a href="https://github.com/Noosforge-Laboratory/noosforge-ci">noosforge-ci</a></b><br>Checks pull requests on your own machine, in locked-down containers.</td></tr>
 </table>
 
 We also build **NoosPire**, which tracks digital assets and assesses their security from evidence. Its source is currently private.
 
-Two more projects are not public yet:
+**noosmouse**, which controls the mouse entirely from the keyboard on Windows, is not public yet.
 
-- **NoosHome**: self-hosted home network and server console, in Vietnamese and English
-- **noosmouse**: control the mouse entirely from the keyboard on Windows
+Members open the team's systems and put their own projects online at the [Noosforge Portal](https://portal.noosforge.workers.dev).
 
 ## Join
 
