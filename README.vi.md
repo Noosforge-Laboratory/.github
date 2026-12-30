@@ -33,6 +33,7 @@ Thành viên đăng nhập trang quản trị bằng GitHub. Chủ tổ chức l
 |---|---|
 | [noosguard](https://github.com/Noosforge-Laboratory/noosguard) | Chặn gian lận thanh toán trước khi tiền rời ví |
 | [noosync](https://github.com/Noosforge-Laboratory/noosync) | Ghép nối và chuyển file giữa các máy tính của bạn |
+| [noosbridge](https://github.com/Noosforge-Laboratory/noosbridge) | Khách hàng nào bị ảnh hưởng khi đối tác đổi hoặc ngừng API |
 | [nooscompute](https://github.com/Noosforge-Laboratory/nooscompute) | Gom GPU từ Kaggle, Colab và máy của bạn về một chỗ |
 | [amazoo](https://github.com/Noosforge-Laboratory/amazoo) | Cửa hàng demo để thử NoosGuard |
 | [nooshome](https://github.com/Noosforge-Laboratory/nooshome) | Bảng điều khiển mạng nhà, máy chủ và portal của thành viên |
