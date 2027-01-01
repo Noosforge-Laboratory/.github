@@ -109,7 +109,7 @@ const U = {
 const K = {
   vi: {
     kind: { article: 'Bài viết', announcement: 'Thông báo', product: 'Sản phẩm mới', solution: 'Giải pháp', member: 'Thành viên', readme: 'README' } as Record<string, string>,
-    launches: 'Ra mắt dự án', launchesP: 'Mỗi dự án làm được gì, xem nó chạy, và cách dùng thử.', readmes: 'Từ các dự án', readmesP: 'README của từng dự án trên GitHub. Sửa ở đó thì ở đây tự đổi theo.', onGithub: 'Xem trên GitHub', readmeOf: 'Đọc README', more: 'Các dự án khác', moreP: 'Mở một dự án để đọc README của nó.',
+    launches: 'Ra mắt dự án', launchesP: 'Mỗi dự án làm được gì, xem nó chạy, và cách dùng thử.', readmes: 'Từ các dự án', readmesP: 'README của từng dự án trên GitHub. Sửa ở đó thì ở đây tự đổi theo.', onGithub: 'Xem trên GitHub', readmeOf: 'Đọc README',
     tabs: { '': 'Tất cả', article: 'Bài viết', announcement: 'Thông báo', product: 'Sản phẩm', solution: 'Giải pháp', member: 'Thành viên', readme: 'Dự án' } as Record<string, string>,
     menu: 'Menu', close: 'Đóng menu', home: 'Trang chủ',
     news: 'Tin mới', newsH: 'Điều vừa diễn ra ở Noosforge', allNews: 'Tất cả tin', flash: 'Mới', none: 'Chưa có bài nào thuộc loại này.', filter: 'Lọc bài viết',
@@ -118,7 +118,7 @@ const K = {
   },
   en: {
     kind: { article: 'Article', announcement: 'Announcement', product: 'New product', solution: 'Solution', member: 'Member news', readme: 'README' } as Record<string, string>,
-    launches: 'Project launches', launchesP: 'What each project does, how it looks in use, and how to try it.', readmes: 'From the projects', readmesP: 'The README of each project on GitHub. A change there shows up here by itself.', onGithub: 'View on GitHub', readmeOf: 'Read the README', more: 'More projects', moreP: 'Open one to read its README.',
+    launches: 'Project launches', launchesP: 'What each project does, how it looks in use, and how to try it.', readmes: 'From the projects', readmesP: 'The README of each project on GitHub. A change there shows up here by itself.', onGithub: 'View on GitHub', readmeOf: 'Read the README',
     tabs: { '': 'All', article: 'Articles', announcement: 'Announcements', product: 'Products', solution: 'Solutions', member: 'Members', readme: 'Projects' } as Record<string, string>,
     menu: 'Menu', close: 'Close menu', home: 'Home',
     news: 'News', newsH: 'What is happening at Noosforge', allNews: 'All news', flash: 'New', none: 'Nothing of this kind has been published yet.', filter: 'Filter posts',
@@ -219,6 +219,11 @@ const MemberCard = ({ m, l, role }: { m: Member; l: Lang; role?: string }) => <l
 const people = async (c: Context<E>) => (await c.env.DB.prepare('SELECT * FROM members WHERE visible=1 AND in_org=1 ORDER BY position, name').all<Member>()).results;
 const projects = async (c: Context<E>) => (await c.env.DB.prepare('SELECT * FROM projects WHERE visible=1 ORDER BY position, name').all<Project>()).results;
 /** A repository that nobody has written a project page for yet. Its README stands in for one. */
+/** A public repository that has no project page yet stands among the projects all the same, and opens its README. */
+const ReadmeItem = ({ p, l, org }: { p: Listed; l: Lang; org: string }) => <article class="project reveal">
+  {coverOf(p, l) && <span class="shot"><img src={coverOf(p, l)} alt="" loading="lazy" width="1280" height="800" /></span>}
+  <div><h3><a href={`/${l}/posts/${p.slug}`}>{pick(p, 'title', l)}</a></h3><p>{pick(p, 'excerpt', l)}</p><p class="links"><a href={`https://github.com/${org}/${p.id}`}>{T[l].source}</a></p></div>
+</article>;
 const alone = (p: Listed) => p.kind === 'readme' && !p.project_id;
 // Lists never load the article text, only its length for the reading time.
 const LIST = 'p.id, p.slug, p.title_vi, p.title_en, p.excerpt_vi, p.excerpt_en, p.cover, p.tags, p.published_at, p.updated_at, p.kind, p.project_id, p.pinned, length(p.body_vi) AS len_vi, length(p.body_en) AS len_en';
@@ -315,9 +320,8 @@ site.get('/about', async (c) => {
     <section class="band cta"><div class="wrap reveal"><p class="eyebrow">{t.join}</p><h2>{t.ctaH}</h2><p class="actions"><a class="button" href={`/${l}/join`}>{t.joinUs}</a></p></div></section>
   </> });
 });
-site.get('/projects', async (c) => { const l = lang(c), t = T[l], k = K[l], [pr, all] = await Promise.all([projects(c), posts(c, 200)]), rest = all.filter(alone); return Page(c, { l, path: '/projects', title: t.projects, desc: t.projDesc, children: <><Head h={t.projects} p={t.projDesc} at="projects" /><section class="wrap"><div class="projects">{pr.map((p, i) => <ProjectItem p={p} l={l} lead={i === 0} />)}</div></section>
-  {rest.length > 0 && <section class="wrap"><div class="section-head"><div><p class="eyebrow">{String(rest.length).padStart(2, '0')} · github.index</p><h2>{k.more}</h2><p class="sub">{k.moreP}</p></div></div>
-    <ol class="posts">{rest.map((p) => <PostRow p={p} l={l} />)}</ol></section>}</> }); });
+site.get('/projects', async (c) => { const l = lang(c), t = T[l], k = K[l], [pr, all] = await Promise.all([projects(c), posts(c, 200)]), rest = all.filter(alone); return Page(c, { l, path: '/projects', title: t.projects, desc: t.projDesc, children: <><Head h={t.projects} p={t.projDesc} at="projects" /><section class="wrap"><div class="projects">{pr.map((p, i) => <ProjectItem p={p} l={l} lead={i === 0} />)}{rest.map((p) => <ReadmeItem p={p} l={l} org={c.env.GITHUB_ORG} />)}</div></section>
+  </> }); });
 const Doc = ({ toc, html, l, hl }: { toc: TocItem[]; html: string; l: Lang; hl: Lang }) => <div class={toc.length > 1 ? 'doc-grid' : 'doc-grid solo'}>
   {toc.length > 1 && <nav class="toc" aria-label={U[l].toc}><details open><summary>{U[l].toc}<small>{String(toc.filter((t) => t.depth === 2).length).padStart(2, '0')}</small></summary><ol>{toc.map((t) => <li class={`d${t.depth}`}><a href={`#${t.id}`}>{t.text}</a></li>)}</ol></details></nav>}
   <div class="prose numbered" lang={hl}>{raw(html)}</div></div>;
