@@ -108,7 +108,7 @@ const U = {
 const K = {
   vi: {
     kind: { article: 'Bài viết', announcement: 'Thông báo', product: 'Sản phẩm mới', solution: 'Giải pháp', member: 'Thành viên', readme: 'README' } as Record<string, string>,
-    readmes: 'Từ các dự án', readmesP: 'README của từng dự án trên GitHub. Sửa ở đó thì ở đây tự đổi theo.', onGithub: 'Xem trên GitHub',
+    readmes: 'Từ các dự án', readmesP: 'README của từng dự án trên GitHub. Sửa ở đó thì ở đây tự đổi theo.', onGithub: 'Xem trên GitHub', readmeOf: 'Đọc README', more: 'Các dự án khác', moreP: 'Mở một dự án để đọc README của nó.',
     tabs: { '': 'Tất cả', article: 'Bài viết', announcement: 'Thông báo', product: 'Sản phẩm', solution: 'Giải pháp', member: 'Thành viên', readme: 'Dự án' } as Record<string, string>,
     menu: 'Menu', close: 'Đóng menu', home: 'Trang chủ',
     news: 'Tin mới', newsH: 'Điều vừa diễn ra ở Noosforge', allNews: 'Tất cả tin', flash: 'Mới', none: 'Chưa có bài nào thuộc loại này.', filter: 'Lọc bài viết',
@@ -117,7 +117,7 @@ const K = {
   },
   en: {
     kind: { article: 'Article', announcement: 'Announcement', product: 'New product', solution: 'Solution', member: 'Member news', readme: 'README' } as Record<string, string>,
-    readmes: 'From the projects', readmesP: 'The README of each project on GitHub. A change there shows up here by itself.', onGithub: 'View on GitHub',
+    readmes: 'From the projects', readmesP: 'The README of each project on GitHub. A change there shows up here by itself.', onGithub: 'View on GitHub', readmeOf: 'Read the README', more: 'More projects', moreP: 'Open one to read its README.',
     tabs: { '': 'All', article: 'Articles', announcement: 'Announcements', product: 'Products', solution: 'Solutions', member: 'Members', readme: 'Projects' } as Record<string, string>,
     menu: 'Menu', close: 'Close menu', home: 'Home',
     news: 'News', newsH: 'What is happening at Noosforge', allNews: 'All news', flash: 'New', none: 'Nothing of this kind has been published yet.', filter: 'Filter posts',
@@ -210,6 +210,8 @@ const anchor = (m: Member) => `m-${String(m.github_id).replace('-', 'n')}`;
 const MemberCard = ({ m, l, role }: { m: Member; l: Lang; role?: string }) => <li class="reveal"><a href={`/${l}/members#${anchor(m)}`}><Face m={m} size={72} /><span><b>{m.name || m.login}</b>{(role || pick(m, 'role', l)) && <small>{role || pick(m, 'role', l)}</small>}</span></a></li>;
 const people = async (c: Context<E>) => (await c.env.DB.prepare('SELECT * FROM members WHERE visible=1 AND in_org=1 ORDER BY position, name').all<Member>()).results;
 const projects = async (c: Context<E>) => (await c.env.DB.prepare('SELECT * FROM projects WHERE visible=1 ORDER BY position, name').all<Project>()).results;
+/** A repository that nobody has written a project page for yet. Its README stands in for one. */
+const alone = (p: Listed) => p.kind === 'readme' && !p.project_id;
 // Lists never load the article text, only its length for the reading time.
 const LIST = 'p.id, p.slug, p.title_vi, p.title_en, p.excerpt_vi, p.excerpt_en, p.cover, p.tags, p.published_at, p.updated_at, p.kind, p.project_id, p.pinned, length(p.body_vi) AS len_vi, length(p.body_en) AS len_en';
 const PROJECT_OF = "COALESCE((SELECT x.id FROM projects x WHERE x.visible=1 AND lower(x.repo)=lower('https://github.com/' || ? || '/' || r.repo)), '') AS project_id";
@@ -249,7 +251,7 @@ site.get('/', async (c) => {
         <p class="actions"><a class="button" href={`/${l}/projects`}>{t.seeProjects}</a><a class="button ghost" href={`/${l}/about`}>{t.about}</a></p>
       </div>
       <div class="console"><p class="bar"><span>noosforge.status</span><span>{t.lab}</span></p><dl>
-        <div><dt>{t.projects}</dt><dd><b>{String(pr.length).padStart(2, '0')}</b></dd></div>
+        <div><dt>{t.projects}</dt><dd><b>{String(pr.length + all.filter(alone).length).padStart(2, '0')}</b></dd></div>
         <div><dt>{t.posts}</dt><dd><b>{String(all.length).padStart(2, '0')}</b></dd></div>
         <div><dt>{l === 'vi' ? 'Mã nguồn' : 'Source'}</dt><dd>{l === 'vi' ? 'Mở' : 'Open'}</dd></div>
         <div><dt>{team.length ? t.members : l === 'vi' ? 'Ngôn ngữ' : 'Languages'}</dt><dd>{team.length ? <b>{String(team.length).padStart(2, '0')}</b> : 'VI / EN'}</dd></div>
@@ -305,7 +307,9 @@ site.get('/about', async (c) => {
     <section class="band cta"><div class="wrap reveal"><p class="eyebrow">{t.join}</p><h2>{t.ctaH}</h2><p class="actions"><a class="button" href={`/${l}/join`}>{t.joinUs}</a></p></div></section>
   </> });
 });
-site.get('/projects', async (c) => { const l = lang(c), t = T[l], pr = await projects(c); return Page(c, { l, path: '/projects', title: t.projects, desc: t.projDesc, children: <><Head h={t.projects} p={t.projDesc} at="projects" /><section class="wrap"><div class="projects">{pr.map((p, i) => <ProjectItem p={p} l={l} lead={i === 0} />)}</div></section></> }); });
+site.get('/projects', async (c) => { const l = lang(c), t = T[l], k = K[l], [pr, all] = await Promise.all([projects(c), posts(c, 200)]), rest = all.filter(alone); return Page(c, { l, path: '/projects', title: t.projects, desc: t.projDesc, children: <><Head h={t.projects} p={t.projDesc} at="projects" /><section class="wrap"><div class="projects">{pr.map((p, i) => <ProjectItem p={p} l={l} lead={i === 0} />)}</div></section>
+  {rest.length > 0 && <section class="wrap"><div class="section-head"><div><p class="eyebrow">{String(rest.length).padStart(2, '0')} · github.index</p><h2>{k.more}</h2><p class="sub">{k.moreP}</p></div></div>
+    <ol class="posts">{rest.map((p) => <PostRow p={p} l={l} />)}</ol></section>}</> }); });
 const Doc = ({ toc, html, l, hl }: { toc: TocItem[]; html: string; l: Lang; hl: Lang }) => <div class={toc.length > 1 ? 'doc-grid' : 'doc-grid solo'}>
   {toc.length > 1 && <nav class="toc" aria-label={U[l].toc}><details open><summary>{U[l].toc}<small>{String(toc.filter((t) => t.depth === 2).length).padStart(2, '0')}</small></summary><ol>{toc.map((t) => <li class={`d${t.depth}`}><a href={`#${t.id}`}>{t.text}</a></li>)}</ol></details></nav>}
   <div class="prose numbered" lang={hl}>{raw(html)}</div></div>;
@@ -314,16 +318,17 @@ site.get('/projects/:id', async (c) => {
   const l = lang(c), t = T[l], u = U[l], db = c.env.DB, id = c.req.param('id');
   const p = await db.prepare('SELECT * FROM projects WHERE id=? AND visible=1').bind(id).first<Project>();
   if (!p) return c.notFound();
-  const [who, rel] = await Promise.all([
+  const [who, rel, readme] = await Promise.all([
     db.prepare('SELECT m.*, pm.role_vi AS prole_vi, pm.role_en AS prole_en FROM project_members pm JOIN members m ON m.github_id=pm.member_id WHERE pm.project_id=? AND m.visible=1 AND m.in_org=1 ORDER BY pm.position, m.name').bind(id).all<Member>(),
     db.prepare(`SELECT ${LIST} FROM posts p WHERE ${PUBLISHED} AND (p.project_id=? OR EXISTS (SELECT 1 FROM json_each(p.tags) WHERE lower(value)=?)) ORDER BY p.published_at DESC LIMIT 4`).bind(id, id).all<Listed>(),
+    db.prepare("SELECT repo FROM readmes WHERE lower('https://github.com/' || ? || '/' || repo)=lower(?)").bind(c.env.GITHUB_ORG, p.repo).first<{ repo: string }>(),
   ]);
   const embed = p.video ? videoEmbed(p.video) : null, body = pick(p, 'body', l), proc = pick(p, 'process', l);
   const stack = p.stack.split(',').map((x) => x.trim()).filter(Boolean), shots = [...(embed && p.image ? [p.image] : []), ...shotsOf(p)];
   return Page(c, { l, path: `/projects/${p.id}`, title: p.name, desc: pick(p, 'summary', l), image: p.image || undefined, children: <>
     <Head h={p.name} p={pick(p, 'summary', l)} at={`projects/${p.id}`} />
     <section class="wrap project-detail">
-      <p class="actions"><a class="back" href={`/${l}/projects`}>{t.allProjects}</a>{p.repo && <a class="button ghost" href={p.repo}>{t.source}</a>}{p.site && <a class="button" href={p.site}>{t.visit}</a>}</p>
+      <p class="actions"><a class="back" href={`/${l}/projects`}>{t.allProjects}</a>{readme && <a class="button ghost" href={`/${l}/posts/readme/${readme.repo}`}>{K[l].readmeOf}</a>}{p.repo && <a class="button ghost" href={p.repo}>{t.source}</a>}{p.site && <a class="button" href={p.site}>{t.visit}</a>}</p>
       {(u.statusL[p.status] || stack.length > 0) && <dl class="facts reveal">
         {u.statusL[p.status] && <div><dt>{u.status}</dt><dd><span class={`state ${p.status}`}>{u.statusL[p.status]}</span></dd></div>}
         {stack.length > 0 && <div><dt>{u.stack}</dt><dd><ul class="chips">{stack.map((x) => <li>{x}</li>)}</ul></dd></div>}
