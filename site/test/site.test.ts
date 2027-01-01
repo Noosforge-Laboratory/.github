@@ -399,6 +399,7 @@ describe('READMEs as posts', () => {
   it('lists a repository under projects until it has a project page, which then links to the README', async () => {
     github({ repos: [repo('noosync'), repo('tool')], files: { 'noosync:README.md': '# NooSync\n\nOne', 'tool:README.md': '# Tool\n\nTwo' } }); await syncReadmes(env);
     const list = await (await page('/vi/projects')).text();
+    expect(list.slice(list.indexOf('class="projects"'), list.indexOf('</section>', list.indexOf('class="projects"')))).toContain('href="/vi/posts/readme/tool"'); expect(list).not.toContain('Các dự án khác');
     expect(list).toContain('href="/vi/posts/readme/tool"'); expect(list).not.toContain('/posts/readme/noosync'); expect(list).toContain('href="/vi/projects/noosync"');
     expect(await (await page('/en/projects/noosync')).text()).toContain('href="/en/posts/readme/noosync"');
     expect(await (await page('/en/posts/readme/noosync')).text()).toContain('href="/en/projects/noosync"');
