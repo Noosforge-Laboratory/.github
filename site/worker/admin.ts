@@ -36,7 +36,7 @@ const PostIn = z.object({
   title_vi: text(200), title_en: text(200), excerpt_vi: text(400), excerpt_en: text(400),
   body_vi: text(100_000), body_en: text(100_000), cover: url, tags: z.array(z.string().trim().min(1).max(30)).max(8),
   kind: z.enum(POST_KINDS).default('article'), project_id: z.string().regex(/^[a-z0-9-]{0,60}$/).default(''), pinned: z.boolean().default(false),
-}).refine((p) => p.title_vi.trim() || p.title_en.trim(), { path: ['title_vi'] });
+}).refine((p) => p.title_en.trim(), { path: ['title_en'] });
 
 const getPost = (c: Ctx) => c.env.DB.prepare('SELECT p.*, u.name AS author FROM posts p JOIN users u ON u.id = p.author_id WHERE p.id = ?').bind(c.req.param('id') ?? '').first<Post>();
 /** Members work on their own posts until publication; after that only admins change them, so nothing skips review. */
@@ -67,6 +67,7 @@ app.put('/api/posts/:id', async (c) => {
   if (!cur || !canSee(c, cur)) return c.json({ error: 'not_found' }, 404);
   if (!canEdit(c, cur)) return c.json({ error: 'forbidden' }, 403);
   const body = await c.req.json<Record<string, unknown>>(), p = PostIn.parse(body), version = z.number().int().parse(body.version);
+  if (cur.status === 'published' && !p.body_en.trim()) return c.json({ error: 'invalid', fields: ['body_en'] }, 400); // it would vanish from the website
   // The status is checked again in the statement, so a post published meanwhile is not changed by its author.
   const r = await c.env.DB.prepare(`UPDATE posts SET slug=?, title_vi=?, title_en=?, excerpt_vi=?, excerpt_en=?, body_vi=?, body_en=?, cover=?, tags=?, kind=?, project_id=?, pinned=?, updated_at=?, version=version+1
     WHERE id=? AND version=? AND status=?`).bind(p.slug, p.title_vi, p.title_en, p.excerpt_vi, p.excerpt_en, p.body_vi, p.body_en, p.cover, JSON.stringify(p.tags), p.kind, p.project_id, c.get('user').role === 'admin' ? +p.pinned : cur.pinned, now(), cur.id, version, cur.status).run();
@@ -79,6 +80,8 @@ app.post('/api/posts/:id/status', async (c) => {
   if (!cur || !canSee(c, cur)) return c.json({ error: 'not_found' }, 404);
   const { status, version } = z.object({ status: z.enum(['draft', 'review', 'published']), version: z.number().int() }).parse(await c.req.json());
   if (!canEdit(c, cur) || (status === 'published' && c.get('user').role !== 'admin')) return c.json({ error: 'forbidden' }, 403);
+  // The website is in English and does not show a post without an English text.
+  if (status === 'published' && !(cur.title_en.trim() && cur.body_en.trim())) return c.json({ error: 'invalid', fields: ['body_en'] }, 400);
   // The version check means an admin publishes exactly the text they were shown.
   const r = await c.env.DB.prepare(`UPDATE posts SET status=?, published_at=CASE WHEN ?='published' THEN COALESCE(published_at, ?) ELSE published_at END, updated_at=?, version=version+1
     WHERE id=? AND version=? AND status=?`).bind(status, status, now(), now(), cur.id, version, cur.status).run();
@@ -150,7 +153,7 @@ app.delete('/api/members/:id', async (c) => {
 
 const ProjectIn = z.object({
   name: text(80).min(1), summary_vi: text(400), summary_en: text(400), image: url, repo: url, site: url, body_vi: text(8000), body_en: text(8000),
-  video: text(300).refine((v) => v === '' || videoEmbed(v) !== null, 'Chỉ nhận link YouTube hoặc Vimeo'),
+  video: text(300).refine((v) => v === '' || videoEmbed(v) !== null, 'Only YouTube or Vimeo links'),
   // The newer fields have defaults, so a client that does not know them still saves.
   gallery: z.array(url.min(1)).max(12).default([]), process_vi: text(8000).default(''), process_en: text(8000).default(''), status: z.enum(PROJECT_STATUS).default(''), stack: text(300).default(''),
   members: z.array(z.object({ member_id: z.number().int(), role_vi: text(100).default(''), role_en: text(100).default('') })).max(30).default([]),

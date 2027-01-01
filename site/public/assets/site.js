@@ -120,8 +120,8 @@
     // Code blocks get a copy button.
     const vi = root.lang === 'vi';
     if (navigator.clipboard) document.querySelectorAll('.prose figure.code').forEach((fig) => {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'copy'; b.textContent = vi ? 'Chép' : 'Copy';
-      b.addEventListener('click', () => navigator.clipboard.writeText(fig.querySelector('code').textContent).then(() => { b.textContent = vi ? 'Đã chép' : 'Copied'; setTimeout(() => { b.textContent = vi ? 'Chép' : 'Copy'; }, 1600); }, () => {}));
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'copy'; b.textContent = 'Copy';
+      b.addEventListener('click', () => navigator.clipboard.writeText(fig.querySelector('code').textContent).then(() => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1600); }, () => {}));
       fig.append(b);
     });
 
@@ -129,7 +129,7 @@
     const zooms = document.querySelectorAll('a.zoom');
     if (zooms.length && 'HTMLDialogElement' in window) {
       const dlg = document.createElement('dialog'); dlg.className = 'lightbox';
-      const big = document.createElement('img'), shut = document.createElement('button'); shut.type = 'button'; shut.textContent = vi ? 'Đóng' : 'Close';
+      const big = document.createElement('img'), shut = document.createElement('button'); shut.type = 'button'; shut.textContent = 'Close';
       dlg.append(big, shut); document.body.append(dlg);
       shut.addEventListener('click', () => dlg.close());
       dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
@@ -211,13 +211,13 @@
     // Moving pictures of the projects can be stopped.
     document.querySelectorAll('figure.demo').forEach((f) => {
       const img = f.querySelector('img'), src = f.querySelector('source'), b = document.createElement('button'); let on = !reduce;
-      const show = () => { b.textContent = on ? (vi ? 'Dừng' : 'Pause') : (vi ? 'Chạy' : 'Play'); };
+      const show = () => { b.textContent = on ? 'Pause' : 'Play'; };
       b.type = 'button'; b.addEventListener('click', () => { on = !on; src?.remove(); img.src = on ? f.dataset.moving : f.dataset.still; show(); }); show(); f.append(b);
     });
 
     // Long pages: a reading-progress line and a way back to the top.
     if (document.querySelector('.doc')) { const bar = document.createElement('div'); bar.className = 'progress'; bar.setAttribute('aria-hidden', 'true'); document.body.append(bar); }
-    const up = document.createElement('button'); up.type = 'button'; up.className = 'totop'; up.textContent = '↑'; up.setAttribute('aria-label', vi ? 'Lên đầu trang' : 'Back to top');
+    const up = document.createElement('button'); up.type = 'button'; up.className = 'totop'; up.textContent = '↑'; up.setAttribute('aria-label', 'Back to top');
     up.addEventListener('click', () => scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })); document.body.append(up);
     const onScroll = () => { const max = root.scrollHeight - innerHeight; root.style.setProperty('--read', max > 0 ? String(Math.min(1, scrollY / max)) : '0'); up.classList.toggle('on', scrollY > innerHeight * 1.2); };
     addEventListener('scroll', onScroll, { passive: true }); onScroll();

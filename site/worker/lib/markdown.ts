@@ -52,8 +52,8 @@ const md = new Marked({
     },
     image({ href, title, text }) {
       if (foreign) return foreign.image(href, text);
-      const demo = /^\/img\/demo\/([a-z-]+)-(vi|en)\.webp$/.exec(href);
-      if (demo && hasDemo(demo[1]!)) return demoFigure(demo[1]!, demo[2] as 'vi' | 'en', text, true);
+      const demo = /^\/img\/demo\/([a-z-]+)-en\.webp$/.exec(href);
+      if (demo && hasDemo(demo[1]!)) return demoFigure(demo[1]!, text, true);
       const u = safeUrl(href, true);
       // ![What it shows](/img/x.webp "A caption") is a picture with its caption, which opens large.
       if (u && title) return `<figure class="shot"><a class="zoom" href="${esc(u)}"><img src="${esc(u)}" alt="${esc(text)}" loading="lazy"></a><figcaption>${esc(title)}</figcaption></figure>`;
