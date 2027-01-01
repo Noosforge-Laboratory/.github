@@ -1,6 +1,6 @@
 import { Marked } from 'marked';
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 /** Only http(s), mailto, same-site paths and fragments. Control characters are removed first, as browsers do. */
 export function safeUrl(raw: string, image = false): string | null {
@@ -13,18 +13,23 @@ export function safeUrl(raw: string, image = false): string | null {
 }
 
 export type TocItem = { id: string; text: string; depth: number };
-const slug = (s: string) => s.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+export const slug = (s: string) => s.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 const plain = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 // Set only while renderDoc runs: headings then get ids and are collected. Parsing is synchronous, so calls cannot interleave.
 let toc: TocItem[] | null = null;
+/** How a README differs from a text written for this site. Set only while renderReadme runs. */
+export type Foreign = { html(text: string): string; link(href: string): string | null; image(src: string, alt: string): string; diagram: string };
+let foreign: Foreign | null = null;
 
-// Raw HTML is never passed through: it is shown as text. So the output holds only tags written here or by marked.
+// Raw HTML is never passed through: it is shown as text, or in a README written anew from a short list of tags (see readme.ts).
+// So the output holds only tags written there, here or by marked.
 const md = new Marked({
   gfm: true,
   renderer: {
-    html({ text }) { return esc(text); },
+    html({ text }) { return foreign ? foreign.html(text) : esc(text); },
     heading({ tokens, depth }) {
-      const d = Math.min(depth + 1, 6), written = this.parser.parseInline(tokens);
+      // In a README "##" is a section, because its "#" became the title of the page.
+      const d = foreign ? Math.max(depth, 2) : Math.min(depth + 1, 6), written = this.parser.parseInline(tokens);
       // Documents number their sections themselves, so a number typed into a section title is dropped.
       const html = toc && d === 2 ? written.replace(/^\d{1,2}[.)]\s+/, '') : written;
       if (!toc || d > 3) return `<h${d}>${html}</h${d}>\n`;
@@ -37,13 +42,15 @@ const md = new Marked({
     },
     code({ text, lang }) {
       const l = (lang ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 16);
+      if (foreign && l === 'mermaid') return foreign.diagram;
       return `<figure class="code"${l ? ` data-lang="${l}"` : ''}>${l ? `<figcaption>${l}</figcaption>` : ''}<pre><code>${esc(text)}</code></pre></figure>\n`;
     },
     link({ href, title, tokens }) {
-      const u = safeUrl(href), t = this.parser.parseInline(tokens);
+      const u = foreign ? foreign.link(href) : safeUrl(href), t = this.parser.parseInline(tokens);
       return u ? `<a href="${esc(u)}"${title ? ` title="${esc(title)}"` : ''}${/^https?:/.test(u) ? ' rel="noopener nofollow"' : ''}>${t}</a>` : t;
     },
     image({ href, text }) {
+      if (foreign) return foreign.image(href, text);
       const u = safeUrl(href, true);
       return u ? `<img src="${esc(u)}" alt="${esc(text)}" loading="lazy">` : esc(text);
     },
@@ -51,8 +58,8 @@ const md = new Marked({
 });
 export const renderMarkdown = (src: string): string => md.parse(src, { async: false }) as string;
 /** For long pages: the same HTML with ids on section headings, and the list of those headings. */
-export function renderDoc(src: string): { html: string; toc: TocItem[] } {
+export function renderDoc(src: string, from: Foreign | null = null): { html: string; toc: TocItem[] } {
   const list: TocItem[] = [];
-  toc = list;
-  try { return { html: md.parse(src, { async: false }) as string, toc: list }; } finally { toc = null; }
+  toc = list; foreign = from;
+  try { return { html: md.parse(src, { async: false }) as string, toc: list }; } finally { toc = null; foreign = null; }
 }

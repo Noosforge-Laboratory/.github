@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { audit, devLogin, endSession, githubCallback, githubLogin, now, requireAdmin, requireUser, type AppEnv, type Ctx } from './lib/auth';
 import { renderMarkdown, safeUrl } from './lib/markdown';
 import { imageType, MAX_MEDIA, serveMedia, videoEmbed } from './lib/media';
-import { POST_KINDS, PROJECT_STATUS, type Member, type Message, type Post, type Project } from './lib/types';
+import { syncReadmes } from './lib/readme';
+import { POST_KINDS, PROJECT_STATUS, type Env, type Member, type Message, type Post, type Project } from './lib/types';
 
 const app = new Hono<AppEnv>();
 app.use('/api/*', async (c, next) => { await next(); c.header('Cache-Control', 'no-store'); c.header('X-Content-Type-Options', 'nosniff'); });
@@ -213,4 +214,5 @@ app.put('/api/settings', async (c) => {
 app.get('/api/audit', async (c) => c.json((await c.env.DB.prepare('SELECT at, login, action, target FROM audit_log ORDER BY id DESC LIMIT 200').all()).results));
 app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));
 
-export default app;
+/** Every quarter of an hour: READMEs of public repositories become posts on the website. */
+export default Object.assign(app, { scheduled: async (_: ScheduledController, env: Env) => { await syncReadmes(env); } });

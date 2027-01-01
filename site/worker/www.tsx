@@ -6,8 +6,9 @@ import { bodyLimit } from 'hono/body-limit';
 import { POLICIES, UPDATED, type PolicyId } from './content/policies';
 import { formToken, PER_DAY, PER_SENDER_HOUR, salt, senderOf, tokenOk } from './lib/contact';
 import { renderDoc, renderMarkdown, safeUrl, type TocItem } from './lib/markdown';
+import { readmePage, serveReadmeFile } from './lib/readme';
 import { serveMedia, videoEmbed } from './lib/media';
-import { POST_KINDS, type Env, type Member, type Post, type Project } from './lib/types';
+import { POST_KINDS, type Env, type Member, type Post, type Project, type Readme } from './lib/types';
 
 type E = { Bindings: Env };
 type Lang = 'vi' | 'en';
@@ -106,16 +107,18 @@ const U = {
 /** Strings added with post kinds and the wider pages. */
 const K = {
   vi: {
-    kind: { article: 'Bài viết', announcement: 'Thông báo', product: 'Sản phẩm mới', solution: 'Giải pháp', member: 'Thành viên' } as Record<string, string>,
-    tabs: { '': 'Tất cả', article: 'Bài viết', announcement: 'Thông báo', product: 'Sản phẩm', solution: 'Giải pháp', member: 'Thành viên' } as Record<string, string>,
+    kind: { article: 'Bài viết', announcement: 'Thông báo', product: 'Sản phẩm mới', solution: 'Giải pháp', member: 'Thành viên', readme: 'README' } as Record<string, string>,
+    readmes: 'Từ các dự án', readmesP: 'README của từng dự án trên GitHub. Sửa ở đó thì ở đây tự đổi theo.', onGithub: 'Xem trên GitHub',
+    tabs: { '': 'Tất cả', article: 'Bài viết', announcement: 'Thông báo', product: 'Sản phẩm', solution: 'Giải pháp', member: 'Thành viên', readme: 'Dự án' } as Record<string, string>,
     menu: 'Menu', close: 'Đóng menu', home: 'Trang chủ',
     news: 'Tin mới', newsH: 'Điều vừa diễn ra ở Noosforge', allNews: 'Tất cả tin', flash: 'Mới', none: 'Chưa có bài nào thuộc loại này.', filter: 'Lọc bài viết',
     author: 'Tác giả', aboutProject: 'Về dự án', stackH: 'Chúng tôi xây bằng', building: 'Đang xây', buildingH: 'Những gì đang được làm', faq: 'Câu hỏi thường gặp', read: 'Đọc', progress: 'Tiến độ đọc', top: 'Lên đầu trang',
     faqs: [['Tôi có cần kinh nghiệm không?', 'Không. Bạn cần tò mò và đủ kiên nhẫn để làm xong một việc nhỏ. Người review sẽ giải thích vì sao, chứ không chỉ nói phải sửa gì.'], ['Làm việc bằng ngôn ngữ nào?', 'Tiếng Việt và tiếng Anh. Code, issue và review dùng ngôn ngữ nào cũng được.'], ['Công việc có công khai không?', 'Có. Mã nguồn, thảo luận và tiến độ nằm trên GitHub, nên phần bạn đóng góp hiện dưới tên của chính bạn.'], ['Tôi đăng ký thế nào?', 'Điền form đăng ký, hoặc đơn giản là mở một pull request ở dự án bạn thích.']],
   },
   en: {
-    kind: { article: 'Article', announcement: 'Announcement', product: 'New product', solution: 'Solution', member: 'Member news' } as Record<string, string>,
-    tabs: { '': 'All', article: 'Articles', announcement: 'Announcements', product: 'Products', solution: 'Solutions', member: 'Members' } as Record<string, string>,
+    kind: { article: 'Article', announcement: 'Announcement', product: 'New product', solution: 'Solution', member: 'Member news', readme: 'README' } as Record<string, string>,
+    readmes: 'From the projects', readmesP: 'The README of each project on GitHub. A change there shows up here by itself.', onGithub: 'View on GitHub',
+    tabs: { '': 'All', article: 'Articles', announcement: 'Announcements', product: 'Products', solution: 'Solutions', member: 'Members', readme: 'Projects' } as Record<string, string>,
     menu: 'Menu', close: 'Close menu', home: 'Home',
     news: 'News', newsH: 'What is happening at Noosforge', allNews: 'All news', flash: 'New', none: 'Nothing of this kind has been published yet.', filter: 'Filter posts',
     author: 'Author', aboutProject: 'About the project', stackH: 'We build with', building: 'In progress', buildingH: 'What is being built', faq: 'Common questions', read: 'Read', progress: 'Reading progress', top: 'Back to top',
@@ -195,8 +198,8 @@ const ProjectItem = ({ p, l, lead }: { p: Project; l: Lang; lead?: boolean }) =>
       <p class="links">{p.repo ? <a href={p.repo}>{T[l].source}</a> : <span>{T[l].priv}</span>}{p.site && <a href={p.site}>{T[l].visit}</a>}</p></div>
   </article>;
 };
-type Listed = Post & { len_vi: number; len_en: number };
-const tagsOf = (p: Post): string[] => { try { const v: unknown = JSON.parse(p.tags); return Array.isArray(v) ? v.map(String) : []; } catch { return []; } };
+type Listed = Omit<Post, 'kind'> & { kind: Post['kind'] | 'readme'; len_vi: number; len_en: number };
+const tagsOf = (p: Pick<Post, 'tags'>): string[] => { try { const v: unknown = JSON.parse(p.tags); return Array.isArray(v) ? v.map(String) : []; } catch { return []; } };
 const minutes = (p: Listed, l: Lang) => Math.max(1, Math.round((p[`len_${l}`] || p[`len_${other(l)}`]) / 1000));
 const PostRow = ({ p, l }: { p: Listed; l: Lang }) => <li class="reveal">{p.cover && <span class="shot"><img src={p.cover} alt="" loading="lazy" width="1200" height="600" /></span>}<time datetime={p.published_at!}>{p.kind !== 'article' && <b>{K[l].kind[p.kind]} · </b>}{date(p.published_at!, l)} · {minutes(p, l)} {U[l].min}</time><h3><a href={`/${l}/posts/${p.slug}`}>{pick(p, 'title', l)}</a></h3><p>{pick(p, 'excerpt', l)}</p></li>;
 const initials = (n: string) => { const w = n.trim().split(/\s+/); return ((w[0]?.[0] ?? '') + (w.length > 1 ? w[w.length - 1]![0] : '')).toUpperCase(); };
@@ -209,10 +212,19 @@ const people = async (c: Context<E>) => (await c.env.DB.prepare('SELECT * FROM m
 const projects = async (c: Context<E>) => (await c.env.DB.prepare('SELECT * FROM projects WHERE visible=1 ORDER BY position, name').all<Project>()).results;
 // Lists never load the article text, only its length for the reading time.
 const LIST = 'p.id, p.slug, p.title_vi, p.title_en, p.excerpt_vi, p.excerpt_en, p.cover, p.tags, p.published_at, p.updated_at, p.kind, p.project_id, p.pinned, length(p.body_vi) AS len_vi, length(p.body_en) AS len_en';
-const posts = async (c: Context<E>, n: number) => (await c.env.DB.prepare(`SELECT ${LIST} FROM posts p WHERE ${PUBLISHED} ORDER BY p.published_at DESC LIMIT ?`).bind(n).all<Listed>()).results;
+const PROJECT_OF = "COALESCE((SELECT x.id FROM projects x WHERE x.visible=1 AND lower(x.repo)=lower('https://github.com/' || ? || '/' || r.repo)), '') AS project_id";
+/** Posts written here and READMEs copied from GitHub, newest first. */
+const posts = async (c: Context<E>, n: number): Promise<Listed[]> => {
+  const [a, b] = await c.env.DB.batch<Listed>([
+    c.env.DB.prepare(`SELECT ${LIST} FROM posts p WHERE ${PUBLISHED} ORDER BY p.published_at DESC LIMIT ?`).bind(n),
+    c.env.DB.prepare(`SELECT r.repo AS id, 'readme/' || r.repo AS slug, r.title_vi, r.title_en, r.excerpt_vi, r.excerpt_en, '' AS cover, '[]' AS tags, r.updated_at AS published_at, r.updated_at, 'readme' AS kind, ${PROJECT_OF}, 0 AS pinned, r.len_vi, r.len_en FROM readmes r ORDER BY r.updated_at DESC LIMIT ?`).bind(c.env.GITHUB_ORG, n),
+  ]);
+  return [...a!.results, ...b!.results].sort((x, y) => (x.published_at! < y.published_at! ? 1 : -1)).slice(0, n);
+};
 
 app.get('/', (c) => c.redirect('/en'));
 app.get('/media/:id', serveMedia);
+app.get('/readme-files/:repo/:path{.+}', (c) => serveReadmeFile(c.env.GITHUB_ORG, c.req.param('repo'), c.req.param('path')));
 app.get('/.well-known/security.txt', async (c) => {
   const s = await settings(c.env.DB), b = c.env.PUBLIC_URL, expires = new Date(Math.floor(Date.now() / 864e5) * 864e5 + 180 * 864e5).toISOString();
   return c.text([...(s.email ? [`Contact: mailto:${s.email}`] : []), `Contact: ${b}/en/contact?kind=security`, `Expires: ${expires}`, 'Preferred-Languages: en, vi', `Policy: ${b}/en/disclosure`, `Canonical: ${b}/.well-known/security.txt`, ''].join('\n'));
@@ -226,7 +238,7 @@ app.get('/sitemap.xml', async (c) => {
 const site = new Hono<E>();
 const lang = (c: Context<E>) => c.req.param('lang') as Lang;
 site.get('/', async (c) => {
-  const l = lang(c), t = T[l], [s, pr, all, team] = await Promise.all([settings(c.env.DB), projects(c), posts(c, 200), people(c)]), k = K[l], u = U[l], news = all.filter((p) => p.kind !== 'article'), po = all.filter((p) => p.kind === 'article').slice(0, 3), flash = news.find((p) => p.pinned) ?? news[0];
+  const l = lang(c), t = T[l], [s, pr, all, team] = await Promise.all([settings(c.env.DB), projects(c), posts(c, 200), people(c)]), k = K[l], u = U[l], news = all.filter((p) => p.kind !== 'article' && p.kind !== 'readme'), po = [...all.filter((p) => p.kind === 'article'), ...all.filter((p) => p.kind === 'readme')].slice(0, 3), flash = news.find((p) => p.pinned) ?? news[0];
   const stack = [...new Set(pr.flatMap((p) => p.stack.split(',').map((x) => x.trim()).filter(Boolean)))];
   return Page(c, { l, path: '', s, desc: pick(s, 'intro', l), children: <>
     <section class="hero"><canvas class="rain" aria-hidden="true"></canvas><div class="grid" aria-hidden="true"></div><div class="glow" aria-hidden="true"></div><div class="scan" aria-hidden="true"></div><div class="mark" aria-hidden="true"></div><div class="wrap">
@@ -327,24 +339,43 @@ site.get('/projects/:id', async (c) => {
     </section>
   </> });
 });
-const Kind = ({ p, l }: { p: Post; l: Lang }) => (p.kind && p.kind !== 'article' ? <span class={`kind ${p.kind}`}>{K[l].kind[p.kind]}</span> : <></>);
+const Kind = ({ p, l }: { p: Pick<Listed, 'kind'>; l: Lang }) => (p.kind && p.kind !== 'article' ? <span class={`kind ${p.kind}`}>{K[l].kind[p.kind]}</span> : <></>);
 const NewsRow = ({ p, l }: { p: Listed; l: Lang }) => <li class="reveal"><span class="when"><Kind p={p} l={l} /><time datetime={p.published_at!}>{date(p.published_at!, l)}</time></span><div><h3><a href={`/${l}/posts/${p.slug}`}>{pick(p, 'title', l)}</a></h3><p>{pick(p, 'excerpt', l)}</p></div><span class="go" aria-hidden="true">→</span></li>;
 site.get('/posts', async (c) => {
-  const l = lang(c), t = T[l], u = U[l], k = K[l], po = await posts(c, 200), q = c.req.query('kind') ?? '', want = (POST_KINDS as readonly string[]).includes(q) ? q : '';
-  const articles = po.filter((p) => p.kind === 'article'), news = po.filter((p) => p.kind !== 'article'), shown = want ? po.filter((p) => p.kind === want) : po;
+  const l = lang(c), t = T[l], u = U[l], k = K[l], po = await posts(c, 200), q = c.req.query('kind') ?? '', ALL = [...POST_KINDS, 'readme'] as const, want = (ALL as readonly string[]).includes(q) ? q : '';
+  const articles = po.filter((p) => p.kind === 'article'), news = po.filter((p) => p.kind !== 'article' && p.kind !== 'readme'), readmes = po.filter((p) => p.kind === 'readme'), shown = want ? po.filter((p) => p.kind === want) : po;
   // The handbook reads oldest first, like chapters; notes stay newest first.
   const book = articles.filter((p) => tagsOf(p).includes('security')).reverse(), notes = articles.filter((p) => !tagsOf(p).includes('security'));
-  const kinds = ['', ...POST_KINDS.filter((x) => po.some((p) => p.kind === x))];
+  const kinds = ['', ...ALL.filter((x) => po.some((p) => p.kind === x))];
   return Page(c, { l, path: '/posts', title: want ? k.tabs[want] : t.posts, desc: t.postDesc, children: <><Head h={t.posts} p={t.postDesc} at="posts" />
     {kinds.length > 2 && <nav class="wrap filters" aria-label={k.filter}>{kinds.map((x) => <a href={`/${l}/posts${x ? `?kind=${x}` : ''}`} aria-current={x === want ? 'page' : undefined}>{k.tabs[x]}<small>{String(x ? po.filter((p) => p.kind === x).length : po.length).padStart(2, '0')}</small></a>)}</nav>}
     {!shown.length && <section class="wrap"><p class="empty">{po.length ? k.none : t.noPosts}</p></section>}
     {!want && news.length > 0 && <section class="wrap"><div class="section-head"><div><p class="eyebrow">{String(news.length).padStart(2, '0')} · news.index</p><h2>{k.news}</h2><p class="sub">{k.newsH}</p></div></div><ol class="news">{news.slice(0, 6).map((p) => <NewsRow p={p} l={l} />)}</ol></section>}
-    {want && want !== 'article' && shown.length > 0 && <section class="wrap"><ol class="news">{shown.map((p) => <NewsRow p={p} l={l} />)}</ol></section>}
+    {want && want !== 'article' && want !== 'readme' && shown.length > 0 && <section class="wrap"><ol class="news">{shown.map((p) => <NewsRow p={p} l={l} />)}</ol></section>}
     {(!want || want === 'article') && book.length > 0 && <section class="wrap"><div class="section-head"><div><p class="eyebrow">{String(book.length).padStart(2, '0')} · handbook.index</p><h2>{u.handbook}</h2><p class="sub">{u.handbookP}</p></div></div>
       <ol class="chapters">{book.map((p, i) => <li class="reveal"><span class="n" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span><div><h3><a href={`/${l}/posts/${p.slug}`}>{pick(p, 'title', l)}</a></h3><p>{pick(p, 'excerpt', l)}</p></div><span class="t">{minutes(p, l)} {u.min}</span></li>)}</ol></section>}
     {(!want || want === 'article') && notes.length > 0 && <section class="wrap"><div class="section-head"><div><p class="eyebrow">{String(notes.length).padStart(2, '0')} · notes.index</p><h2>{u.notes}</h2><p class="sub">{u.notesP}</p></div></div>
       <ol class="posts">{notes.map((p) => <PostRow p={p} l={l} />)}</ol></section>}
+    {(!want || want === 'readme') && readmes.length > 0 && <section class="wrap"><div class="section-head"><div><p class="eyebrow">{String(readmes.length).padStart(2, '0')} · readme.index</p><h2>{k.readmes}</h2><p class="sub">{k.readmesP}</p></div></div>
+      <ol class="posts">{readmes.map((p) => <PostRow p={p} l={l} />)}</ol></section>}
   </> });
+});
+site.get('/posts/readme/:repo', async (c) => {
+  const l = lang(c), t = T[l], u = U[l], k = K[l], org = c.env.GITHUB_ORG, db = c.env.DB;
+  const [p, all] = await Promise.all([db.prepare(`SELECT r.*, ${PROJECT_OF} FROM readmes r WHERE r.repo=?`).bind(org, c.req.param('repo')).first<Readme>(), posts(c, 200)]);
+  if (!p) return c.notFound();
+  const own = p[`body_${l}`] !== '', hl = own ? l : other(l), { html, toc } = await readmePage(db, org, p, hl);
+  const proj = p.project_id ? await db.prepare('SELECT id, name FROM projects WHERE id=?').bind(p.project_id).first<{ id: string; name: string }>() : null;
+  const same = all.filter((x) => x.kind === 'readme'), i = same.findIndex((x) => x.id === p.repo), newer = i > 0 ? same[i - 1] : undefined, older = i >= 0 ? same[i + 1] : undefined;
+  return Page(c, { l, path: `/posts/readme/${p.repo}`, title: pick(p, 'title', l), desc: pick(p, 'excerpt', l), article: true, children: <article class="wrap doc readme">
+    <header class="doc-head"><p class="eyebrow">{k.kind.readme} / {p.repo}</p><h1>{pick(p, 'title', l)}</h1>{pick(p, 'excerpt', l) && <p class="lede">{pick(p, 'excerpt', l)}</p>}
+      <p class="meta"><span>{u.updated} <time datetime={p.updated_at}>{date(p.updated_at, l)}</time></span><span>{Math.max(1, Math.round(p[`len_${hl}`] / 1000))} {u.min}</span></p>
+      <p class="actions"><a class="button" href={`https://github.com/${org}/${p.repo}`}>{k.onGithub}</a>{p.site && <a class="button ghost" href={p.site}>{t.visit}</a>}</p></header>
+    {!own && <p class="note">{t.only}</p>}
+    <Doc toc={toc} html={html} l={l} hl={hl} />
+    {proj && <aside class="byline"><a class="person" href={`/${l}/projects/${proj.id}`}><span class="face" aria-hidden="true">{initials(proj.name)}</span><span><small>{k.aboutProject}</small><b>{proj.name}</b></span></a></aside>}
+    {(older || newer) && <nav class="pager" aria-label={`${u.prev} / ${u.next}`}>{older ? <a rel="prev" href={`/${l}/posts/${older.slug}`}><small>{u.prev}</small>{pick(older, 'title', l)}</a> : <span></span>}{newer && <a rel="next" href={`/${l}/posts/${newer.slug}`}><small>{u.next}</small>{pick(newer, 'title', l)}</a>}</nav>}
+  </article> });
 });
 site.get('/posts/:slug', async (c) => {
   const l = lang(c), t = T[l], u = U[l], k = K[l], db = c.env.DB;

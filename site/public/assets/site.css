@@ -406,3 +406,15 @@ dialog.menu[open] { display: flex; flex-direction: column; } dialog.menu::backdr
   .brand { min-height: 2.75rem; } #theme, .menu-btn, .menu-close { width: 2.75rem; height: 2.75rem; } .channels a { display: inline-flex; align-items: center; min-height: 2.75rem; }
   .prose figure.code .copy { min-height: 2.75rem; min-width: 2.75rem; top: 0; right: 0; border-color: transparent; background: transparent; }
 }
+
+/* A README from GitHub: screenshots in tables, small captions, one picture for dark pages and one for light ones. */
+.readme .prose img[width] { width: auto; max-width: 100%; }
+.readme .prose td img { margin: 0 0 .6rem; }
+.readme .prose td:has(img) { min-width: 15rem; }
+.readme .prose sub { display: inline-block; vertical-align: baseline; font-size: .92rem; line-height: 1.5; color: var(--soft); }
+.readme .on-light, :root[data-theme=light] .readme .on-dark { display: none; }
+:root[data-theme=light] .readme .on-light { display: block; }
+.readme .prose blockquote > * + * { margin-top: .8rem; }
+.readme .prose thead:not(:has(th:not(:empty))) { display: none; }
+.readme .diagram a { font: 500 .85rem/1.4 var(--mono); }
+.readme .doc-head .actions { margin-top: 1.6rem; }
