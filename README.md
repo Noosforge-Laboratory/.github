@@ -34,7 +34,6 @@ Members sign in to the admin console with GitHub. Organization owners are admins
 | [noosguard](https://github.com/Noosforge-Laboratory/noosguard) | Stops payment fraud before the money moves |
 | [noosync](https://github.com/Noosforge-Laboratory/noosync) | Pairs your own computers and moves files between them |
 | [nooscompute](https://github.com/Noosforge-Laboratory/nooscompute) | GPUs from Kaggle, Colab and your own machine in one place |
-| [amazoo](https://github.com/Noosforge-Laboratory/amazoo) | Demo store where NoosGuard is tried out |
 | [nooshome](https://github.com/Noosforge-Laboratory/nooshome) | Home network and server console, and the members' portal |
 | [noosforge-ci](https://github.com/Noosforge-Laboratory/noosforge-ci) | Self-hosted CI check bot |
 | [noosmouse](https://github.com/Noosforge-Laboratory/noosmouse) | Controls the mouse from the keyboard on Windows and Linux (GNOME) |
