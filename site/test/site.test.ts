@@ -4,6 +4,7 @@ import admin from '../worker/admin';
 import { formToken, salt } from '../worker/lib/contact';
 import { renderDoc, renderMarkdown, safeUrl } from '../worker/lib/markdown';
 import { sha256 } from '../worker/lib/auth';
+import { readable, renderReadme, splitReadme, syncReadmes } from '../worker/lib/readme';
 import www from '../worker/www';
 import type { Env } from '../worker/lib/types';
 
@@ -21,7 +22,7 @@ const make = async (who: Who, o = {}) => (await (await call(who, 'POST', '/api/p
 
 beforeAll(() => applyD1Migrations(env.DB, env.TEST_MIGRATIONS));
 beforeEach(async () => {
-  await env.DB.batch(['sessions', 'posts', 'media', 'messages', 'project_members', 'members', 'audit_log', 'users'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
+  await env.DB.batch(['sessions', 'readmes', 'posts', 'media', 'messages', 'project_members', 'members', 'audit_log', 'users'].map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   for (const [n, [id, role]] of Object.entries(USERS)) {
     await env.DB.prepare('INSERT INTO users (id,login,name,role,last_login_at) VALUES (?,?,?,?,?)').bind(id, n, n, role, '2026-01-01').run();
     await env.DB.prepare('INSERT INTO sessions VALUES (?,?,?,?)').bind(await sha256(n), id, 'good', '2099-01-01').run();
@@ -310,5 +311,96 @@ describe('team, policies and documentation pages', () => {
     for (const h of ['/vi"', '/vi/about"', '/vi/projects"', '/vi/posts"', '/vi/members"', '/vi/join"', '/vi/contact"', '/en/about"']) expect(panel).toContain(`href="${h}`);
     expect(panel).toMatch(/href="\/vi\/about" aria-current="page"/);
     expect(html).toContain('viewport-fit=cover');
+  });
+});
+
+describe('READMEs as posts', () => {
+  const HEAD = (name: string, a: string, b: string) => `<a id="top"></a>\n\n<div align="center">\n\n<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="d.png">\n  <img src="l.png" alt="Logo" width="96">\n</picture>\n\n<h1>${name}</h1>\n\n<p><b>${a}</b></p>\n\n<p>${b}</p>\n\n<p>\n<img src="https://img.shields.io/badge/x-y-z" alt="badge">\n</p>\n\n<p>\n<a href="#use"><b>Use</b></a>\n</p>\n\n</div>\n\n---\n\n`;
+  const show = (src: string, lang: 'vi' | 'en' = 'en') => renderReadme(src, { org: 'Org', repo: 'tool', branch: 'main', lang });
+
+  it('takes name and sentences out of the centred head', () => {
+    expect(splitReadme(HEAD('Tool &amp; Co', 'Does a thing', 'It does it<br>well.') + '## Use\n\nText', 'tool')).toEqual({ title: 'Tool & Co', excerpt: 'Does a thing. It does it well.', body: '## Use\n\nText' });
+    expect(splitReadme('# Plain `tool`\n\n[![ci](x)](y)\n\nA **first** [line](u).\n\n## Use\n', 'tool')).toMatchObject({ title: 'Plain tool', excerpt: 'A first line.' });
+    expect(splitReadme(HEAD('Tool', 'A', 'B') + '    run me\n\nText', 'tool').body).toBe('    run me\n\nText');
+    expect(readable('See [this](https://a.b/long/path).\n\n```sh\nmany words of code\n```\n<b>x</b>')).toBeLessThan(20);
+    expect(splitReadme('Only text', 'tool')).toEqual({ title: 'tool', excerpt: 'Only text', body: 'Only text' });
+  });
+  it('lets nothing through that could run or leave the page', () => {
+    const bad = ['<script>alert(1)</script>', '<img src=x onerror=alert(1)>', '<img src="https://a.b/c.png" onerror="alert(1)">', '<a href="javascript:alert(1)">x</a>', '<a href="java&#115;cript:alert(1)">x</a>', '<a href=" JaVaScRiPt:alert(1)">x</a>', '<iframe src="https://evil.test"></iframe>', '<svg onload=alert(1)>', '<p style="position:fixed" onclick="x()">x</p>',
+      '[x](javascript:alert(1))', '![x](javascript:alert(1))', '<a href="//evil.test">x</a>', '<a href="/\\\\evil.test">x</a>', '<a title=\'"><script>alert(1)</script>\' href="https://a.b">x</a>', '<form action="https://evil.test"><input name=q></form>', '<a href="data:text/html,x">x</a>', '<b\n onmouseover=alert(1)>x</b>', '<img alt="--><script>alert(1)</script>" src="https://a.b/c.png">', '<td colspan="1 onclick=x">x</td>'];
+    for (const b of bad) for (const src of [b, `text ${b} text`, `<table><tr><td>${b}</td></tr></table>`]) {
+      const { html } = show(src), tags = html.match(/<[a-z][^>]*>/gi) ?? [];
+      for (const t of tags) { expect(t, src).toMatch(/^<(?:p|a|b|img|table|tr|td)\b/); expect(t.replace(/"[^"]*"/g, '""'), src).not.toMatch(/\son\w+|style|javascript/i); }
+      expect([...html.matchAll(/ (?:href|src)="([^"]*)"/g)].map((m) => m[1]!).filter((u) => !/^(?:https:\/\/(?:a\.b|github\.com\/Org\/tool)(?:\/|$)|\/readme-files\/tool\/)/.test(u)), src).toEqual([]);
+    }
+  });
+  it('points links and pictures of the repository to GitHub, and sections to this page', () => {
+    const { html, toc } = show('## 1. Cài đặt\n\n[a](docs/A.md#x) [b](../../releases) [h](/docs/B.md) [c](README.vi.md) [d](README.md#use) [e](#1-cài-đặt) [f](#không-có) [g](https://x.test/y)\n\n![s](./img/a b.png) ![t](docs/t.png)\n\n[![n](https://img.shields.io/x)](LICENSE)\n\n```mermaid\ngraph TD\n```\n\n### Deep\n', 'vi');
+    expect(toc).toEqual([{ id: 's-cai-dat', text: 'Cài đặt', depth: 2 }, { id: 's-deep', text: 'Deep', depth: 3 }]);
+    for (const u of ['https://github.com/Org/tool/blob/main/docs/A.md#x', 'https://github.com/Org/tool/releases', 'https://github.com/Org/tool/blob/main/docs/B.md', '/vi/posts/readme/tool', '/en/posts/readme/tool', '#s-cai-dat', `https://github.com/Org/tool#${encodeURIComponent('không-có')}`, 'https://x.test/y']) expect(html).toContain(`href="${u}"`);
+    expect(html).toContain('src="/readme-files/tool/docs/t.png"');
+    expect(html).toContain('Xem sơ đồ này trên GitHub');
+    expect(html).not.toMatch(/shields|graph TD|<a [^>]*><\/a>/);
+  });
+  it('keeps one picture for dark pages and one for light ones', () => {
+    const { html } = show('<picture>\n<source media="(prefers-color-scheme: dark)" srcset="d.png 2x">\n<img src="l.png" alt="A" width="96">\n</picture>\n\n<img src="n.png" alt="N">');
+    expect(html).toContain('<img class="on-light" src="/readme-files/tool/l.png" alt="A" width="96" loading="lazy"><img class="on-dark" src="/readme-files/tool/d.png" alt="A" width="96" loading="lazy">');
+    expect(html.match(/<img/g)).toHaveLength(3);
+  });
+
+  it('serves pictures itself, and only pictures of the organisation', async () => {
+    const { html } = show('![a](https://raw.githubusercontent.com/Org/other/main/x.png) ![b](https://raw.githubusercontent.com/Evil/other/main/x.png) ![c](https://far.test/x.png) ![d](docs/run.js) ![e](../../../x.png)');
+    expect([...html.matchAll(/<img src="([^"]*)"/g)].map((m) => m[1])).toEqual(['/readme-files/other/x.png']);
+    expect(html).toContain('<a href="https://far.test/x.png" rel="noopener nofollow">c</a>');
+    const asked: string[] = []; vi.stubGlobal('fetch', async (u: string) => { asked.push(u); return u.includes('gone') ? new Response('', { status: 404 }) : new Response('<svg/>'); });
+    const r = await page('/readme-files/tool/docs/a%20b.svg');
+    expect([r.status, r.headers.get('Content-Type'), r.headers.get('X-Content-Type-Options')]).toEqual([200, 'image/svg+xml', 'nosniff']); expect(r.headers.get('Content-Security-Policy')).toContain('sandbox');
+    expect(asked).toEqual([`https://raw.githubusercontent.com/${env.GITHUB_ORG}/tool/HEAD/docs/a%20b.svg`]);
+    for (const p of ['tool/gone.png', 'tool/run.js', 'tool/index.html', 'tool/x.png.html', '%2e%2e/x/y.png', 'tool/%2e%2e/%2e%2e/evil/x/HEAD/y.png', 'tool/..%2f..%2fevil.png', 'a%2fb/x.png', 'tool/x%3f.png']) expect((await page(`/readme-files/${p}`)).status, p).toBe(404);
+    expect(asked.filter((u) => !u.startsWith(`https://raw.githubusercontent.com/${env.GITHUB_ORG}/tool/HEAD/`))).toEqual([]);
+  });
+
+  type Fake = { repos: Record<string, unknown>[]; files: Record<string, string>; down?: RegExp };
+  const github = (f: Fake) => { const asked: string[] = []; vi.stubGlobal('fetch', async (u: string) => {
+    const { pathname: p, searchParams: q } = new URL(u); asked.push(p);
+    if (f.down?.test(p)) return new Response('', { status: 502 });
+    if (p.startsWith('/orgs/')) return Response.json(q.get('type') === 'public' ? f.repos : []);
+    if (p.endsWith('/commits')) return Response.json([{ commit: { committer: { date: '2026-12-20T10:00:00Z' } } }]);
+    const text = f.files[p.replace(/^\/repos\/[^/]+\//, '').replace('/contents/', ':')];
+    return text === undefined ? new Response('', { status: 404 }) : new Response(text);
+  }); return asked; };
+  const repo = (name: string, o = {}) => ({ name, private: false, visibility: 'public', fork: false, default_branch: 'main', homepage: '', pushed_at: '2026-12-30T00:00:00Z', ...o });
+
+  it('copies public repositories, and shows them in both languages without anybody doing anything', async () => {
+    github({ repos: [repo('tool', { homepage: 'https://tool.test' }), repo('.github'), repo('org.github.io'), repo('copy', { fork: true }), repo('secret', { private: true, visibility: 'private' }), repo('empty')],
+      files: { 'tool:README.md': HEAD('Tool', 'Does it', 'Very well.') + '## Use\n\nEnglish text', 'tool:README.vi.md': HEAD('Tool', 'Làm việc đó', 'Rất tốt.') + '## Cách dùng\n\nTiếng Việt', '.github:README.md': '# A', 'org.github.io:README.md': '# A', 'copy:README.md': '# A', 'secret:README.md': '# Secret' } });
+    expect(await syncReadmes(env)).toEqual({ saved: ['tool'], removed: [] });
+    const list = await (await page('/vi/posts')).text();
+    expect(list).toContain('href="/vi/posts/readme/tool"'); expect(list).toContain('Làm việc đó. Rất tốt.'); expect(list).not.toContain('Secret');
+    const vi_ = await (await page('/vi/posts/readme/tool')).text(), en = await (await page('/en/posts/readme/tool')).text();
+    expect(vi_).toContain('Tiếng Việt'); expect(vi_).toContain('id="s-cach-dung"'); expect(vi_).toContain('href="https://tool.test"'); expect(en).toContain('English text');
+    for (const p of ['/sitemap.xml', '/en/rss.xml', '/en']) expect(await (await page(p)).text()).toContain('/posts/readme/tool');
+    expect((await page('/vi/posts/readme/secret')).status).toBe(404);
+    expect((await page('/vi/posts?kind=readme')).status).toBe(200);
+  });
+  it('reads again only what changed, and keeps everything while GitHub does not answer', async () => {
+    const f: Fake = { repos: [repo('tool'), repo('other')], files: { 'tool:README.md': '# Tool\n\nOne', 'other:README.md': '# Other\n\nTwo' } };
+    github(f); await syncReadmes(env);
+    const first = await (await page('/en/posts/readme/tool')).text(); expect(first).toContain('One');
+    expect((await env.DB.prepare("SELECT page_en FROM readmes WHERE repo='tool'").first<{ page_en: string }>())!.page_en).toContain('One');
+    expect(await (await page('/en/posts/readme/tool')).text()).toBe(first);
+    expect(await (await page('/vi/posts/readme/tool')).text()).toContain('One');
+    let asked = github(f); await syncReadmes(env); expect(asked).toHaveLength(1);
+    const now = { ...f, repos: [repo('tool', { pushed_at: '2026-12-31T00:00:00Z' }), repo('other')], files: { ...f.files, 'tool:README.md': '# Tool\n\nThree' } };
+    for (const down of [/^\/orgs/, /contents/]) { github({ ...now, down }); expect(await syncReadmes(env)).toEqual({ saved: [], removed: [] }); }
+    asked = github(now); expect(await syncReadmes(env)).toEqual({ saved: ['tool'], removed: [] }); expect(asked.some((p) => p.includes('other'))).toBe(false);
+    expect(await (await page('/en/posts/readme/tool')).text()).toContain('Three');
+  });
+  it('takes a repository down that became private or lost its README', async () => {
+    const f: Fake = { repos: [repo('tool'), repo('other')], files: { 'tool:README.md': '# Tool\n\nOne', 'other:README.md': '# Other\n\nTwo' } };
+    github(f); await syncReadmes(env);
+    github({ repos: [repo('tool', { pushed_at: '2026-12-31T00:00:00Z' })], files: {} });
+    expect((await syncReadmes(env)).removed.sort()).toEqual(['other', 'tool']);
+    expect((await page('/en/posts/readme/tool')).status).toBe(404);
   });
 });

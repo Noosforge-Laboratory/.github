@@ -13,6 +13,8 @@ export type Post = {
   created_at: string; updated_at: string; published_at: string | null; author?: string;
   kind: PostKind; project_id: string; pinned: number;
 };
+/** A README copied from GitHub. It is read like a post, but the repository is where it is written. */
+export type Readme = { repo: string; branch: string; site: string; title_vi: string; title_en: string; excerpt_vi: string; excerpt_en: string; body_vi: string; body_en: string; len_vi: number; len_en: number; page_vi: string; page_en: string; pushed_at: string; updated_at: string; project_id?: string };
 export type Member = {
   github_id: number; login: string; avatar: string; name: string; role_vi: string; role_en: string;
   focus_vi: string; focus_en: string; bio_vi: string; bio_en: string; link: string; visible: number; in_org: number; position: number;
