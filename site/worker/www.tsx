@@ -12,37 +12,14 @@ import { serveMedia, videoEmbed } from './lib/media';
 import { POST_KINDS, type Env, type Member, type Post, type Project, type Readme } from './lib/types';
 
 type E = { Bindings: Env };
-type Lang = 'vi' | 'en';
+/** The site is in English. Texts are still looked up by language, so that another one could be added. */
+type Lang = 'en';
 type Settings = Record<string, string>;
 const T = {
-  vi: {
-    home: 'Trang chủ', projects: 'Dự án', posts: 'Bài viết', members: 'Thành viên', join: 'Tham gia', skip: 'Tới nội dung chính', theme: 'Đổi giao diện sáng hoặc tối',
-    seeProjects: 'Xem các dự án', joinUs: 'Tham gia cùng chúng tôi', allProjects: 'Tất cả dự án', allPosts: 'Tất cả bài viết', latest: 'Bài viết mới', source: 'Mã nguồn', visit: 'Trang web', priv: 'Mã nguồn chưa công khai',
-    noPosts: 'Chưa có bài viết nào. Bài đầu tiên đang được viết.', noMembers: 'Danh sách thành viên sẽ sớm có ở đây.', by: 'Viết bởi', only: 'Bài này hiện chỉ có tiếng Anh.',
-    nf: 'Không tìm thấy trang này', nfText: 'Địa chỉ có thể đã đổi hoặc gõ nhầm.', back: 'Về trang chủ', shot: 'Giao diện', github: 'GitHub của Noosforge', profile: 'Trang cá nhân',
-    steps: [['Chọn một dự án', 'Đọc README và chạy thử trên máy bạn.'], ['Tìm việc vừa sức', 'Xem mục Issues, hoặc mở một issue để hỏi.'], ['Gửi pull request', 'Chúng tôi đọc, góp ý và cùng bạn hoàn thiện.']],
-    projDesc: 'Những dự án thật mà chúng tôi đang làm.', postDesc: 'Điều chúng tôi học được khi làm dự án.', memDesc: 'Những người đang làm nên Noosforge.', guide: 'Đọc hướng dẫn đóng góp', mail: 'Hoặc viết cho chúng tôi:',
-    lab: 'Phòng thí nghiệm mở',
-    pillars: [['Làm dự án thật', 'Không phải bài tập mô phỏng — phần mềm chạy được, người khác dùng được.'], ['Học bằng cách làm', 'Người mới và người có kinh nghiệm cùng xây trên một dự án.'], ['Mở và công khai', 'Mã nguồn, cách làm và điều học được đều công khai trên GitHub.']],
-    about: 'Giới thiệu',
-    aboutLede: 'Một phòng thí nghiệm mở, nơi người trẻ học nghề bằng cách làm nghề.',
-    aboutBody: [
-      ['Noosforge là gì', 'Noosforge Laboratory là một tập thể mở gồm những người trẻ cùng xây phần mềm thật — công cụ, dịch vụ và nghiên cứu — rồi chia sẻ công khai cả mã nguồn lẫn điều học được. Không phải một lớp học, cũng không phải vườn ươm: đây là một xưởng nơi bạn học nghề bằng cách làm nghề.'],
-      ['Vì sao chúng tôi tồn tại', 'Người trẻ học nhanh nhất khi được làm việc thật, có người đi cùng, và tạo ra thứ người khác thật sự dùng. Chúng tôi dựng nên chỗ để điều đó xảy ra: những dự án đủ lớn để đáng làm, đủ mở để ai cũng bắt đầu được.'],
-      ['Dành cho ai', 'Sinh viên, lập trình viên mới, và bất kỳ ai muốn học bằng cách xây — dù bạn ở đâu. Chỉ cần tò mò, kiên trì, và sẵn sàng làm việc công khai.'],
-      ['Chúng tôi ở đâu', 'Noosforge khởi nguồn từ Việt Nam và làm việc hoàn toàn công khai trên GitHub. Mã nguồn, thảo luận và tiến độ đều mở, nên cộng tác viên từ bất cứ đâu cũng tham gia được. Chúng tôi làm việc bằng cả tiếng Anh và tiếng Việt.'],
-    ],
-    howH: 'Cách chúng tôi làm việc',
-    howSteps: [['Chọn một dự án', 'Tìm một dự án bạn thấy cuốn hút và bắt tay vào một việc nhỏ.'], ['Xây cùng nhau', 'Làm chung với người mới và người có kinh nghiệm, góp ý qua lại công khai.'], ['Đưa ra thật', 'Hoàn thiện đến mức người khác dùng được, không dừng ở bản demo.'], ['Chia sẻ điều học được', 'Viết lại cách làm và bài học để người sau đi nhanh hơn.']],
-    valuesH: 'Giá trị của chúng tôi',
-    valuesList: [['Làm thứ thật', 'Ưu tiên phần mềm chạy được hơn là slide và lời hứa.'], ['Học công khai', 'Sai ở nơi ai cũng thấy, và sửa cũng ở đó.'], ['Giúp nhau đi lên', 'Người biết trước chỉ lại người tới sau.'], ['Làm xong rồi kể lại', 'Đưa sản phẩm ra, rồi chia sẻ cách mình làm.']],
-    contact: 'Liên hệ', apply: 'Đăng ký tham gia', based: 'Đặt tại',
-    work: 'Dự án nổi bật', journal: 'Nhật ký', ctaH: 'Bắt đầu xây cùng chúng tôi.', demo: 'Video demo', overview: 'Giới thiệu', statement: ['Làm thật.', 'Học công khai.'],
-  },
   en: {
     home: 'Home', projects: 'Projects', posts: 'Posts', members: 'Members', join: 'Join', skip: 'Skip to content', theme: 'Switch between light and dark',
     seeProjects: 'See the projects', joinUs: 'Join us', allProjects: 'All projects', allPosts: 'All posts', latest: 'Latest posts', source: 'Source code', visit: 'Website', priv: 'Source not public yet',
-    noPosts: 'No posts yet. The first one is being written.', noMembers: 'The member list will be here soon.', by: 'By', only: 'This post is only available in Vietnamese for now.',
+    noPosts: 'No posts yet. The first one is being written.', noMembers: 'The member list will be here soon.', by: 'By',
     nf: 'This page was not found', nfText: 'The address may have changed or been mistyped.', back: 'Back to home', shot: 'Screenshot of', github: 'Noosforge on GitHub', profile: 'Profile',
     steps: [['Pick a project', 'Read its README and run it on your computer.'], ['Find a task that fits', 'Look at Issues, or open one to ask.'], ['Send a pull request', 'We read it, comment, and finish it with you.']],
     projDesc: 'The real projects we are working on.', postDesc: 'What we learn while building.', memDesc: 'The people who make Noosforge.', guide: 'Read the contributing guide', mail: 'Or write to us:',
@@ -54,7 +31,7 @@ const T = {
       ['What Noosforge is', 'Noosforge Laboratory is an open collective of young people building real software — tools, services and research — and sharing both the code and the lessons in public. It is not a class and not an incubator: it is a workshop where you learn the craft by practising it.'],
       ['Why we exist', 'Young people learn fastest when the work is real, someone builds alongside them, and the result is something others actually use. We create the place for that to happen: projects big enough to be worth doing, open enough for anyone to start.'],
       ['Who it is for', 'Students, new developers, and anyone who wants to learn by building — wherever you are in the world. All it takes is curiosity, persistence, and a willingness to work in the open.'],
-      ['Where we are', 'Noosforge started in Vietnam and works fully in the open on GitHub. The code, the discussion and the progress are all public, so collaborators from anywhere can take part. We work in both English and Vietnamese.'],
+      ['Where we are', 'Noosforge started in Vietnam and works fully in the open on GitHub. The code, the discussion and the progress are all public, so collaborators from anywhere can take part.'],
     ],
     howH: 'How we work',
     howSteps: [['Pick a project', 'Find one that pulls you in and take on a small first task.'], ['Build it together', 'Work with newcomers and experienced builders, reviewing in the open.'], ['Ship it for real', 'Finish to the point where people can use it, not just a demo.'], ['Share what you learned', 'Write down how you did it so the next person moves faster.']],
@@ -66,25 +43,6 @@ const T = {
 } as const;
 /** Strings added with the contact, policy, documentation and team pages. */
 const U = {
-  vi: {
-    contactLede: 'Hỏi một điều, đề xuất hợp tác, hoặc báo một vấn đề bảo mật.',
-    kinds: { general: ['Liên hệ chung', 'Câu hỏi, góp ý, lời chào.'], partner: ['Hợp tác', 'Trường học, câu lạc bộ, doanh nghiệp, nhà tài trợ.'], security: ['Báo lỗi bảo mật', 'Một vấn đề trong thứ chúng tôi vận hành hoặc công bố.'] },
-    kindLegend: 'Bạn muốn trao đổi về điều gì?', name: 'Họ tên', email: 'Email', org: 'Tổ chức (không bắt buộc)', message: 'Nội dung', send: 'Gửi tin nhắn', trap: 'Để trống ô này',
-    secNote: 'Đừng gửi kèm dữ liệu cá nhân của người khác hay mã khai thác hoàn chỉnh. Mô tả vấn đề là đủ; chúng tôi sẽ hỏi thêm.', secLink: 'Đọc chính sách tiếp nhận lỗ hổng',
-    privNote: 'Chúng tôi chỉ dùng thông tin này để trả lời bạn.', privLink: 'Chính sách bảo mật thông tin',
-    sentH: 'Đã nhận tin nhắn của bạn', sentP: 'Cảm ơn bạn. Chúng tôi sẽ trả lời qua email bạn đã để lại.', again: 'Gửi tin khác',
-    err: { kind: 'Hãy chọn một mục.', name: 'Hãy điền họ tên (tối đa 100 ký tự).', email: 'Hãy điền một địa chỉ email hợp lệ.', org: 'Tên tổ chức dài quá 120 ký tự.', body: 'Hãy viết từ 10 đến 5.000 ký tự.', form: 'Chưa gửi được. Hãy xem lại các ô được đánh dấu bên dưới.', retry: 'Chưa gửi được. Hãy bấm gửi lại một lần nữa.', rate: 'Bạn đã gửi nhiều tin trong thời gian ngắn. Hãy thử lại sau một giờ, hoặc viết email cho chúng tôi.' },
-    channels: 'Kênh khác', applyForm: 'Form đăng ký tham gia', fb: 'Trang Facebook', emailUs: 'Email',
-    partnerH: 'Hợp tác với Noosforge', partnerP: 'Chúng tôi làm việc công khai và sẵn lòng làm cùng những nơi có chung mục tiêu.',
-    partners: [['Trường học và câu lạc bộ', 'Đưa sinh viên vào làm dự án thật, có người review và hướng dẫn.'], ['Tổ chức cần rà soát an toàn', 'Chúng tôi chỉ đánh giá khi có sự cho phép bằng văn bản và trong phạm vi đã thống nhất, theo quy trình đã công bố.'], ['Người hướng dẫn và reviewer', 'Người có kinh nghiệm cùng đọc pull request và chỉ lại cho người mới.'], ['Nhà tài trợ và hạ tầng', 'Hỗ trợ máy chủ, công cụ hoặc kinh phí cho các dự án mã nguồn mở.']],
-    partnerCta: 'Đề xuất hợp tác',
-    policies: 'Chính sách', siteCol: 'Website', updated: 'Cập nhật', toc: 'Trong trang này', min: 'phút đọc', prev: 'Bài trước', next: 'Bài sau', related: 'Đọc tiếp',
-    handbook: 'Sổ tay bảo mật', handbookP: 'Quy trình, lớp lỗi thường gặp và cách sửa, viết thành từng chương để đọc theo thứ tự.', notes: 'Ghi chép của lab', notesP: 'Vì sao chúng tôi làm việc này, và làm như thế nào.',
-    team: 'Đội ngũ', teamH: 'Những người làm nên Noosforge', allMembers: 'Tất cả thành viên', worksOn: 'Dự án', major: 'Ngành học', school: 'Trường', classOf: 'Khoá',
-    gallery: 'Hình ảnh', process: 'Cách chúng tôi xây', contributors: 'Người tham gia', stack: 'Công nghệ', status: 'Trạng thái', writing: 'Bài viết liên quan',
-    statusL: { active: 'Đang phát triển', prototype: 'Bản thử nghiệm', research: 'Nghiên cứu', paused: 'Tạm dừng' } as Record<string, string>,
-    names: { privacy: 'Bảo mật thông tin', disclosure: 'Tiếp nhận lỗ hổng', conduct: 'Quy tắc ứng xử', terms: 'Điều khoản sử dụng' },
-  },
   en: {
     contactLede: 'Ask a question, propose working together, or report a security problem.',
     kinds: { general: ['General', 'Questions, feedback, a hello.'], partner: ['Partnership', 'Schools, clubs, companies, sponsors.'], security: ['Security report', 'A problem in something we run or publish.'] },
@@ -107,35 +65,25 @@ const U = {
 } as const;
 /** Strings added with post kinds and the wider pages. */
 const K = {
-  vi: {
-    kind: { article: 'Bài viết', announcement: 'Thông báo', product: 'Sản phẩm mới', solution: 'Giải pháp', member: 'Thành viên', readme: 'README' } as Record<string, string>,
-    launches: 'Ra mắt dự án', launchesP: 'Mỗi dự án làm được gì, xem nó chạy, và cách dùng thử.', readmes: 'Từ các dự án', readmesP: 'README của từng dự án trên GitHub. Sửa ở đó thì ở đây tự đổi theo.', onGithub: 'Xem trên GitHub', readmeOf: 'Đọc README',
-    tabs: { '': 'Tất cả', article: 'Bài viết', announcement: 'Thông báo', product: 'Sản phẩm', solution: 'Giải pháp', member: 'Thành viên', readme: 'Dự án' } as Record<string, string>,
-    menu: 'Menu', close: 'Đóng menu', home: 'Trang chủ',
-    news: 'Tin mới', newsH: 'Điều vừa diễn ra ở Noosforge', allNews: 'Tất cả tin', flash: 'Mới', none: 'Chưa có bài nào thuộc loại này.', filter: 'Lọc bài viết',
-    author: 'Tác giả', aboutProject: 'Về dự án', stackH: 'Chúng tôi xây bằng', building: 'Đang xây', buildingH: 'Những gì đang được làm', faq: 'Câu hỏi thường gặp', read: 'Đọc', progress: 'Tiến độ đọc', top: 'Lên đầu trang',
-    faqs: [['Tôi có cần kinh nghiệm không?', 'Không. Bạn cần tò mò và đủ kiên nhẫn để làm xong một việc nhỏ. Người review sẽ giải thích vì sao, chứ không chỉ nói phải sửa gì.'], ['Làm việc bằng ngôn ngữ nào?', 'Tiếng Việt và tiếng Anh. Code, issue và review dùng ngôn ngữ nào cũng được.'], ['Công việc có công khai không?', 'Có. Mã nguồn, thảo luận và tiến độ nằm trên GitHub, nên phần bạn đóng góp hiện dưới tên của chính bạn.'], ['Tôi đăng ký thế nào?', 'Điền form đăng ký, hoặc đơn giản là mở một pull request ở dự án bạn thích.']],
-  },
   en: {
     kind: { article: 'Article', announcement: 'Announcement', product: 'New product', solution: 'Solution', member: 'Member news', readme: 'README' } as Record<string, string>,
-    launches: 'Project launches', launchesP: 'What each project does, how it looks in use, and how to try it.', readmes: 'From the projects', readmesP: 'The README of each project on GitHub. A change there shows up here by itself.', onGithub: 'View on GitHub', readmeOf: 'Read the README',
-    tabs: { '': 'All', article: 'Articles', announcement: 'Announcements', product: 'Products', solution: 'Solutions', member: 'Members', readme: 'Projects' } as Record<string, string>,
+    launches: 'Project launches', launchesP: 'What each project does, how it looks in use, and how to try it.', onGithub: 'View on GitHub', readmeOf: 'Read the README',
+    tabs: { '': 'All', article: 'Articles', announcement: 'Announcements', product: 'Products', solution: 'Solutions', member: 'Members' } as Record<string, string>,
     menu: 'Menu', close: 'Close menu', home: 'Home',
     news: 'News', newsH: 'What is happening at Noosforge', allNews: 'All news', flash: 'New', none: 'Nothing of this kind has been published yet.', filter: 'Filter posts',
     author: 'Author', aboutProject: 'About the project', stackH: 'We build with', building: 'In progress', buildingH: 'What is being built', faq: 'Common questions', read: 'Read', progress: 'Reading progress', top: 'Back to top',
-    faqs: [['Do I need experience?', 'No. You need curiosity and the patience to finish one small task. Reviewers explain why, not only what to change.'], ['Which language do you work in?', 'English and Vietnamese. Code, issues and reviews can be in either.'], ['Is the work public?', 'Yes. The code, the discussion and the progress live on GitHub, so what you contribute appears under your own name.'], ['How do I apply?', 'Fill in the application form, or simply open a pull request on a project you like.']],
+    faqs: [['Do I need experience?', 'No. You need curiosity and the patience to finish one small task. Reviewers explain why, not only what to change.'], ['Which language do you work in?', 'English. The website, the code and the documentation are in English.'], ['Is the work public?', 'Yes. The code, the discussion and the progress live on GitHub, so what you contribute appears under your own name.'], ['How do I apply?', 'Fill in the application form, or simply open a pull request on a project you like.']],
   },
 } as const;
 const POLICY_IDS = ['privacy', 'disclosure', 'conduct', 'terms'] as const;
-const other = (l: Lang): Lang => (l === 'vi' ? 'en' : 'vi');
-/** The field in this language, or in the other one when it is empty. */
-const pick = (o: object, f: string, l: Lang) => { const r = o as Record<string, string>; return r[`${f}_${l}`] || r[`${f}_${other(l)}`] || ''; };
-const date = (iso: string, l: Lang) => new Intl.DateTimeFormat(l === 'vi' ? 'vi-VN' : 'en-GB', { dateStyle: 'long', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(iso));
+const pick = (o: object, f: string, l: Lang) => (o as Record<string, string>)[`${f}_${l}`] || '';
+const date = (iso: string, l: Lang) => new Intl.DateTimeFormat(l === 'en' ? 'en-GB' : l, { dateStyle: 'long', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(iso));
 const settings = async (db: D1Database): Promise<Settings> => Object.fromEntries((await db.prepare('SELECT key, value FROM settings').all<{ key: string; value: string }>()).results.map((r) => [r.key, r.value]));
 const ASCII_LOGO = "█▄  █ ▄▀▀▀▄ ▄▀▀▀▄ ▄▀▀▀▀ █▀▀▀▀ ▄▀▀▀▄ █▀▀▀▄ ▄▀▀▀▄ █▀▀▀▀\n█ ▀▄█ █   █ █   █ ▀▄▄▄  █▄▄▄  █   █ █▄▄▄▀ █ ▄▄▄ █▄▄▄\n█   █ █   █ █   █     █ █     █   █ █ ▀▄  █   █ █\n▀   ▀  ▀▀▀   ▀▀▀  ▀▀▀▀  ▀      ▀▀▀  ▀   ▀  ▀▀▀  ▀▀▀▀▀";
 const ASCII_LOOP = " ┌──────────────┐    ┌──────────────┐    ┌──────────────┐    ┌──────────────┐\n │ 01           │    │ 02           │    │ 03           │    │ 04           │\n │ PICK         │───▶│ BUILD        │───▶│ REVIEW       │───▶│ SHIP         │\n │ a small task │    │ in the open  │    │ learn why    │    │ + tell how   │\n └──────────────┘    └──────────────┘    └──────────────┘    └───────┬──────┘\n         ▲                                                           │\n         └───────────────────── repeat, a little harder ─────────────┘";
 const SESSION: [string, string][] = [['cmd', 'git clone github.com/Noosforge-Laboratory/noosync'], ['cmd', 'git switch -c fix/first-task'], ['out', 'picked: one small task, a few sessions'], ['cmd', 'cargo test'], ['ok', 'test result: ok'], ['cmd', 'git push origin fix/first-task'], ['ok', 'pull request opened, review requested'], ['out', 'reviewer: here is why this line matters...'], ['ok', 'merged, shipped to users'], ['cmd', 'echo "what I learned" >> journal.md']];
-const PUBLISHED = "p.status='published'";
+/** A post without an English text is not shown. */
+const PUBLISHED = "p.status='published' AND p.title_en<>'' AND p.body_en<>''";
 
 const app = new Hono<E>();
 app.use(async (c, next) => {
@@ -156,7 +104,6 @@ async function Page(c: Context<E>, { l, path, title, desc, image, article, s: gi
       <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
       <title>{full}</title><meta name="description" content={desc} />
       <link rel="canonical" href={`${base}/${l}${path}`} />
-      <link rel="alternate" hreflang="vi" href={`${base}/vi${path}`} /><link rel="alternate" hreflang="en" href={`${base}/en${path}`} />
       <link rel="alternate" type="application/rss+xml" title="Noosforge" href={`/${l}/rss.xml`} />
       <meta property="og:title" content={title ?? 'Noosforge Laboratory'} /><meta property="og:description" content={desc} /><meta property="og:type" content={article ? 'article' : 'website'} />
       <meta property="og:image" content={img} /><meta property="og:url" content={`${base}/${l}${path}`} /><meta name="twitter:card" content="summary_large_image" />
@@ -167,9 +114,8 @@ async function Page(c: Context<E>, { l, path, title, desc, image, article, s: gi
       <a class="skip" href="#main">{t.skip}</a>
       <header class="top"><div class="wrap">
         <a class="brand" href={`/${l}`}><span class="logo" aria-hidden="true"></span><span>Noosforge</span></a>
-        <nav aria-label={l === 'vi' ? 'Điều hướng chính' : 'Main'}>{nav.map(([h, n]) => <a href={`/${l}${h}`} aria-current={path.startsWith(h) ? 'page' : undefined}>{n}</a>)}</nav>
+        <nav aria-label="Main">{nav.map(([h, n]) => <a href={`/${l}${h}`} aria-current={path.startsWith(h) ? 'page' : undefined}>{n}</a>)}</nav>
         <div class="tools">
-          <a href={`/${other(l)}${path}`} hreflang={other(l)} lang={other(l)}>{l === 'vi' ? 'English' : 'Tiếng Việt'}</a>
           <button type="button" id="theme" aria-label={t.theme} title={t.theme}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path class="half" d="M12 3.5a8.5 8.5 0 0 1 0 17z" /></svg></button>
           <button type="button" id="menu" class="menu-btn" aria-haspopup="dialog" aria-controls="menu-panel" aria-expanded="false" aria-label={K[l].menu}><span></span><span></span></button>
         </div>
@@ -178,8 +124,7 @@ async function Page(c: Context<E>, { l, path, title, desc, image, article, s: gi
       <dialog id="menu-panel" class="menu" aria-label={K[l].menu}>
         <div class="menu-top"><a class="brand" href={`/${l}`}><span class="logo" aria-hidden="true"></span><span>Noosforge</span></a><button type="button" class="menu-close" aria-label={K[l].close}><span></span><span></span></button></div>
         <nav aria-label={K[l].menu}>{[['', K[l].home] as const, ...nav].map(([h, n], i) => <a href={`/${l}${h}`} aria-current={(h ? path.startsWith(h) : path === '') ? 'page' : undefined}><small>{String(i).padStart(2, '0')}</small>{n}</a>)}</nav>
-        <div class="menu-foot"><a class="lang" href={`/${other(l)}${path}`} hreflang={other(l)} lang={other(l)}>{l === 'vi' ? 'English' : 'Tiếng Việt'}</a>
-          <p>{s.email && <a href={`mailto:${s.email}`}>{s.email}</a>}<a href={org}>GitHub</a>{s.facebook_url && <a href={s.facebook_url} rel="noopener">Facebook</a>}</p></div>
+        <div class="menu-foot"><p>{s.email && <a href={`mailto:${s.email}`}>{s.email}</a>}<a href={org}>GitHub</a>{s.facebook_url && <a href={s.facebook_url} rel="noopener">Facebook</a>}</p></div>
       </dialog>
       <main id="main">{children}</main>
       <footer><div class="wrap cols">
@@ -191,23 +136,21 @@ async function Page(c: Context<E>, { l, path, title, desc, image, article, s: gi
     </body></html></>);
 }
 
-/** Pictures of this site whose name ends in -vi or -en exist in both languages: show the one of the page. */
-const inLang = (src: string, l: Lang) => src.replace(/^(\/img\/(?:projects|posts)\/[a-z0-9-]+)-(?:vi|en)\.webp$/, `$1-${l}.webp`);
 const ProjectItem = ({ p, l, lead }: { p: Project; l: Lang; lead?: boolean }) => {
   const href = `/${l}/projects/${p.id}`;
   return <article class={lead ? 'project lead reveal' : 'project reveal'}>
-    {p.image && <span class="shot"><img src={inLang(p.image, l)} alt={`${T[l].shot} ${p.name}`} loading={lead ? 'eager' : 'lazy'} width="1280" height="800" /></span>}
+    {p.image && <span class="shot"><img src={p.image} alt={`${T[l].shot} ${p.name}`} loading={lead ? 'eager' : 'lazy'} width="1280" height="800" /></span>}
     <div>{U[l].statusL[p.status] && <span class={`state ${p.status}`}>{U[l].statusL[p.status]}</span>}<h3><a href={href}>{p.name}</a></h3><p>{pick(p, 'summary', l)}</p>{p.stack && <ul class="chips">{p.stack.split(',').slice(0, 4).map((x) => <li>{x.trim()}</li>)}</ul>}
       <p class="links">{p.repo ? <a href={p.repo}>{T[l].source}</a> : <span>{T[l].priv}</span>}{p.site && <a href={p.site}>{T[l].visit}</a>}</p></div>
   </article>;
 };
 type Listed = Omit<Post, 'kind'> & { kind: Post['kind'] | 'readme'; len_vi: number; len_en: number };
 const tagsOf = (p: Pick<Post, 'tags'>): string[] => { try { const v: unknown = JSON.parse(p.tags); return Array.isArray(v) ? v.map(String) : []; } catch { return []; } };
-const minutes = (p: Listed, l: Lang) => Math.max(1, Math.round((p[`len_${l}`] || p[`len_${other(l)}`]) / 1000));
+const minutes = (p: Listed, l: Lang) => Math.max(1, Math.round(p[`len_${l}`] / 1000));
 /** The picture of a post: its own, or the first one of the project it is about. */
 const coverOf = (p: Pick<Listed, 'id' | 'cover' | 'kind' | 'project_id'>, l: Lang) => {
   const of = p.kind === 'product' ? p.project_id : p.kind === 'readme' ? p.id : '';
-  return inLang(p.cover, l) || (hasDemo(of) ? demoStill(of, l) : '');
+  return p.cover || (hasDemo(of) ? demoStill(of) : '');
 };
 const PostRow = ({ p, l }: { p: Listed; l: Lang }) => <li class="reveal">{coverOf(p, l) && <span class="shot"><img src={coverOf(p, l)} alt="" loading="lazy" width="1200" height="600" /></span>}<time datetime={p.published_at!}>{p.kind !== 'article' && <b>{K[l].kind[p.kind]} · </b>}{date(p.published_at!, l)} · {minutes(p, l)} {U[l].min}</time><h3><a href={`/${l}/posts/${p.slug}`}>{pick(p, 'title', l)}</a></h3><p>{pick(p, 'excerpt', l)}</p></li>;
 const initials = (n: string) => { const w = n.trim().split(/\s+/); return ((w[0]?.[0] ?? '') + (w.length > 1 ? w[w.length - 1]![0] : '')).toUpperCase(); };
@@ -232,7 +175,7 @@ const PROJECT_OF = "COALESCE((SELECT x.id FROM projects x WHERE x.visible=1 AND 
 const posts = async (c: Context<E>, n: number): Promise<Listed[]> => {
   const [a, b] = await c.env.DB.batch<Listed>([
     c.env.DB.prepare(`SELECT ${LIST} FROM posts p WHERE ${PUBLISHED} ORDER BY p.published_at DESC LIMIT ?`).bind(n),
-    c.env.DB.prepare(`SELECT r.repo AS id, 'readme/' || r.repo AS slug, r.title_vi, r.title_en, r.excerpt_vi, r.excerpt_en, COALESCE((SELECT x.image FROM projects x WHERE x.visible=1 AND x.id=r.repo), '') AS cover, '[]' AS tags, r.updated_at AS published_at, r.updated_at, 'readme' AS kind, ${PROJECT_OF}, 0 AS pinned, r.len_vi, r.len_en FROM readmes r ORDER BY r.updated_at DESC LIMIT ?`).bind(c.env.GITHUB_ORG, n),
+    c.env.DB.prepare(`SELECT r.repo AS id, 'readme/' || r.repo AS slug, r.title_vi, r.title_en, r.excerpt_vi, r.excerpt_en, COALESCE((SELECT x.image FROM projects x WHERE x.visible=1 AND x.id=r.repo), '') AS cover, '[]' AS tags, r.updated_at AS published_at, r.updated_at, 'readme' AS kind, ${PROJECT_OF}, 0 AS pinned, r.len_vi, r.len_en FROM readmes r WHERE r.body_en<>'' ORDER BY r.updated_at DESC LIMIT ?`).bind(c.env.GITHUB_ORG, n),
   ]);
   return [...a!.results, ...b!.results].sort((x, y) => (x.published_at! < y.published_at! ? 1 : -1)).slice(0, n);
 };
@@ -242,18 +185,18 @@ app.get('/media/:id', serveMedia);
 app.get('/readme-files/:repo/:path{.+}', (c) => serveReadmeFile(c.env.GITHUB_ORG, c.req.param('repo'), c.req.param('path')));
 app.get('/.well-known/security.txt', async (c) => {
   const s = await settings(c.env.DB), b = c.env.PUBLIC_URL, expires = new Date(Math.floor(Date.now() / 864e5) * 864e5 + 180 * 864e5).toISOString();
-  return c.text([...(s.email ? [`Contact: mailto:${s.email}`] : []), `Contact: ${b}/en/contact?kind=security`, `Expires: ${expires}`, 'Preferred-Languages: en, vi', `Policy: ${b}/en/disclosure`, `Canonical: ${b}/.well-known/security.txt`, ''].join('\n'));
+  return c.text([...(s.email ? [`Contact: mailto:${s.email}`] : []), `Contact: ${b}/en/contact?kind=security`, `Expires: ${expires}`, 'Preferred-Languages: en', `Policy: ${b}/en/disclosure`, `Canonical: ${b}/.well-known/security.txt`, ''].join('\n'));
 });
 app.get('/robots.txt', (c) => c.text(`User-agent: *\nAllow: /\nSitemap: ${c.env.PUBLIC_URL}/sitemap.xml\n`));
 app.get('/sitemap.xml', async (c) => {
   const ps = await posts(c, 1000), pr = await projects(c), paths = ['', '/about', '/projects', '/posts', '/members', '/join', '/contact', ...POLICY_IDS.map((p) => `/${p}`), ...pr.map((p) => `/projects/${p.id}`), ...ps.map((p) => `/posts/${p.slug}`)];
-  return c.body(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.flatMap((p) => ['vi', 'en'].map((l) => `<url><loc>${c.env.PUBLIC_URL}/${l}${p}</loc></url>`)).join('')}</urlset>`, 200, { 'Content-Type': 'application/xml; charset=utf-8' });
+  return c.body(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${paths.map((p) => `<url><loc>${c.env.PUBLIC_URL}/en${p}</loc></url>`).join('')}</urlset>`, 200, { 'Content-Type': 'application/xml; charset=utf-8' });
 });
 
 const site = new Hono<E>();
-const lang = (c: Context<E>) => c.req.param('lang') as Lang;
+const lang = (_: Context<E>): Lang => 'en';
 site.get('/', async (c) => {
-  const l = lang(c), t = T[l], [s, pr, all, team] = await Promise.all([settings(c.env.DB), projects(c), posts(c, 200), people(c)]), k = K[l], u = U[l], news = all.filter((p) => p.kind !== 'article' && p.kind !== 'readme'), po = [...all.filter((p) => p.kind === 'article'), ...all.filter((p) => p.kind === 'readme')].slice(0, 3), flash = news.find((p) => p.pinned) ?? news[0];
+  const l = lang(c), t = T[l], [s, pr, all, team] = await Promise.all([settings(c.env.DB), projects(c), posts(c, 200), people(c)]), k = K[l], u = U[l], news = all.filter((p) => !['article', 'product', 'readme'].includes(p.kind)), po = all.filter((p) => p.kind === 'article' || p.kind === 'product').slice(0, 3), flash = all.find((p) => p.pinned && p.kind !== 'article') ?? news[0] ?? all.find((p) => p.kind === 'product');
   const stack = [...new Set(pr.flatMap((p) => p.stack.split(',').map((x) => x.trim()).filter(Boolean)))];
   return Page(c, { l, path: '', s, desc: pick(s, 'intro', l), children: <>
     <section class="hero"><canvas class="rain" aria-hidden="true"></canvas><div class="grid" aria-hidden="true"></div><div class="glow" aria-hidden="true"></div><div class="scan" aria-hidden="true"></div><div class="mark" aria-hidden="true"></div><div class="wrap">
@@ -265,11 +208,11 @@ site.get('/', async (c) => {
       </div>
       <div class="console"><p class="bar"><span>noosforge.status</span><span>{t.lab}</span></p><dl>
         <div><dt>{t.projects}</dt><dd><b>{String(pr.length + all.filter(alone).length).padStart(2, '0')}</b></dd></div>
-        <div><dt>{t.posts}</dt><dd><b>{String(all.length).padStart(2, '0')}</b></dd></div>
-        <div><dt>{l === 'vi' ? 'Mã nguồn' : 'Source'}</dt><dd>{l === 'vi' ? 'Mở' : 'Open'}</dd></div>
-        <div><dt>{team.length ? t.members : l === 'vi' ? 'Ngôn ngữ' : 'Languages'}</dt><dd>{team.length ? <b>{String(team.length).padStart(2, '0')}</b> : 'VI / EN'}</dd></div>
+        <div><dt>{t.posts}</dt><dd><b>{String(all.filter((p) => p.kind !== 'readme').length).padStart(2, '0')}</b></dd></div>
+        <div><dt>Source</dt><dd>Open</dd></div>
+        <div><dt>{team.length ? t.members : 'Language'}</dt><dd>{team.length ? <b>{String(team.length).padStart(2, '0')}</b> : 'EN'}</dd></div>
       </dl>
-      <div class="term" aria-hidden="true"><p class="bar"><span>session.demo</span><span>{l === 'vi' ? 'minh hoạ' : 'illustration'}</span></p><pre id="term">{SESSION.map(([k, v]) => <span class={k}>{v}{'\n'}</span>)}</pre></div>
+      <div class="term" aria-hidden="true"><p class="bar"><span>session.demo</span><span>illustration</span></p><pre id="term">{SESSION.map(([k, v]) => <span class={k}>{v}{'\n'}</span>)}</pre></div>
       </div>
     </div></section>
     {stack.length > 3 && <div class="ticker" aria-label={k.stackH}><p aria-hidden="true">{[0, 1].map(() => stack.map((x) => <span>{x}</span>))}</p><ul>{stack.map((x) => <li>{x}</li>)}</ul></div>}
@@ -279,7 +222,7 @@ site.get('/', async (c) => {
     </div></section>}
     <section class="band" id="principles"><div class="wrap"><p class="statement reveal">{t.statement[0]} <em>{t.statement[1]}</em></p><ul class="pillars">{t.pillars.map(([h, p]) => <li class="reveal"><h3>{h}</h3><p>{p}</p></li>)}</ul></div></section>
     <section class="band" id="loop"><div class="wrap">
-      <div class="section-head reveal"><div><p class="eyebrow">{t.howH}</p><h2>{l === 'vi' ? 'Một vòng làm việc' : 'One working loop'}</h2></div><a class="more" href={`/${l}/about`}>{t.about}</a></div>
+      <div class="section-head reveal"><div><p class="eyebrow">{t.howH}</p><h2>One working loop</h2></div><a class="more" href={`/${l}/about`}>{t.about}</a></div>
       <Loop l={l} />
     </div></section>
     <section class="band" id="work"><div class="wrap">
@@ -336,8 +279,8 @@ site.get('/projects/:id', async (c) => {
     db.prepare("SELECT repo FROM readmes WHERE lower('https://github.com/' || ? || '/' || repo)=lower(?)").bind(c.env.GITHUB_ORG, p.repo).first<{ repo: string }>(),
   ]);
   const embed = p.video ? videoEmbed(p.video) : null, body = pick(p, 'body', l), proc = pick(p, 'process', l);
-  const stack = p.stack.split(',').map((x) => x.trim()).filter(Boolean), demo = hasDemo(p.id), shots = [...new Set([...((embed || demo) && p.image ? [p.image] : []), ...shotsOf(p)].map((x) => inLang(x, l)))];
-  return Page(c, { l, path: `/projects/${p.id}`, title: p.name, desc: pick(p, 'summary', l), image: inLang(p.image, l) || undefined, children: <>
+  const stack = p.stack.split(',').map((x) => x.trim()).filter(Boolean), demo = hasDemo(p.id), shots = [...new Set([...((embed || demo) && p.image ? [p.image] : []), ...shotsOf(p)])];
+  return Page(c, { l, path: `/projects/${p.id}`, title: p.name, desc: pick(p, 'summary', l), image: p.image || undefined, children: <>
     <Head h={p.name} p={pick(p, 'summary', l)} at={`projects/${p.id}`} />
     <section class="wrap project-detail">
       <p class="actions"><a class="back" href={`/${l}/projects`}>{t.allProjects}</a>{readme && <a class="button ghost" href={`/${l}/posts/readme/${readme.repo}`}>{K[l].readmeOf}</a>}{p.repo && <a class="button ghost" href={p.repo}>{t.source}</a>}{p.site && <a class="button" href={p.site}>{t.visit}</a>}</p>
@@ -347,7 +290,7 @@ site.get('/projects/:id', async (c) => {
       </dl>}
       {embed
         ? <div class="embed reveal"><iframe src={embed} title={`${t.demo} — ${p.name}`} loading="lazy" allow="fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
-        : demo ? raw(demoFigure(p.id, l, p.name)) : p.image && <a class="cover zoom reveal" href={inLang(p.image, l)}><img src={inLang(p.image, l)} alt={`${t.shot} ${p.name}`} width="1280" height="800" /></a>}
+        : demo ? raw(demoFigure(p.id, p.name)) : p.image && <a class="cover zoom reveal" href={p.image}><img src={p.image} alt={`${t.shot} ${p.name}`} width="1280" height="800" /></a>}
       {body && <section class="part reveal"><h2>{t.overview}</h2><div class="prose" lang={l}>{raw(renderMarkdown(body))}</div></section>}
       {shots.length > 0 && <section class="part reveal"><h2>{u.gallery}</h2><ul class="gallery">{shots.map((src, i) => <li><a class="zoom" href={src}><img src={src} alt={`${t.shot} ${p.name} ${i + 1}`} loading="lazy" /></a></li>)}</ul></section>}
       {proc && <section class="part reveal"><h2>{u.process}</h2><div class="prose" lang={l}>{raw(renderMarkdown(proc))}</div></section>}
@@ -359,40 +302,37 @@ site.get('/projects/:id', async (c) => {
 const Kind = ({ p, l }: { p: Pick<Listed, 'kind'>; l: Lang }) => (p.kind && p.kind !== 'article' ? <span class={`kind ${p.kind}`}>{K[l].kind[p.kind]}</span> : <></>);
 const NewsRow = ({ p, l }: { p: Listed; l: Lang }) => <li class="reveal"><span class="when"><Kind p={p} l={l} /><time datetime={p.published_at!}>{date(p.published_at!, l)}</time></span><div><h3><a href={`/${l}/posts/${p.slug}`}>{pick(p, 'title', l)}</a></h3><p>{pick(p, 'excerpt', l)}</p></div><span class="go" aria-hidden="true">→</span></li>;
 site.get('/posts', async (c) => {
-  const l = lang(c), t = T[l], u = U[l], k = K[l], po = await posts(c, 200), q = c.req.query('kind') ?? '', ALL = [...POST_KINDS, 'readme'] as const, want = (ALL as readonly string[]).includes(q) ? q : '';
-  const articles = po.filter((p) => p.kind === 'article'), news = po.filter((p) => !['article', 'readme', 'product'].includes(p.kind)), products = po.filter((p) => p.kind === 'product'), readmes = po.filter((p) => p.kind === 'readme'), shown = want ? po.filter((p) => p.kind === want) : po;
+  const l = lang(c), t = T[l], u = U[l], k = K[l], po = (await posts(c, 200)).filter((p) => p.kind !== 'readme'), q = c.req.query('kind') ?? '', want = (POST_KINDS as readonly string[]).includes(q) ? q : '';
+  const articles = po.filter((p) => p.kind === 'article'), news = po.filter((p) => !['article', 'product'].includes(p.kind)), products = po.filter((p) => p.kind === 'product'), shown = want ? po.filter((p) => p.kind === want) : po;
   // The handbook reads oldest first, like chapters; notes stay newest first.
   const book = articles.filter((p) => tagsOf(p).includes('security')).reverse(), notes = articles.filter((p) => !tagsOf(p).includes('security'));
-  const kinds = ['', ...ALL.filter((x) => po.some((p) => p.kind === x))];
+  const kinds = ['', ...POST_KINDS.filter((x) => po.some((p) => p.kind === x))];
   return Page(c, { l, path: '/posts', title: want ? k.tabs[want] : t.posts, desc: t.postDesc, children: <><Head h={t.posts} p={t.postDesc} at="posts" />
     {kinds.length > 2 && <nav class="wrap filters" aria-label={k.filter}>{kinds.map((x) => <a href={`/${l}/posts${x ? `?kind=${x}` : ''}`} aria-current={x === want ? 'page' : undefined}>{k.tabs[x]}<small>{String(x ? po.filter((p) => p.kind === x).length : po.length).padStart(2, '0')}</small></a>)}</nav>}
     {!shown.length && <section class="wrap"><p class="empty">{po.length ? k.none : t.noPosts}</p></section>}
     {!want && news.length > 0 && <section class="wrap"><div class="section-head"><div><p class="eyebrow">{String(news.length).padStart(2, '0')} · news.index</p><h2>{k.news}</h2><p class="sub">{k.newsH}</p></div></div><ol class="news">{news.slice(0, 6).map((p) => <NewsRow p={p} l={l} />)}</ol></section>}
     {(!want || want === 'product') && products.length > 0 && <section class="wrap"><div class="section-head"><div><p class="eyebrow">{String(products.length).padStart(2, '0')} · launch.index</p><h2>{k.launches}</h2><p class="sub">{k.launchesP}</p></div></div>
       <ol class="posts">{products.map((p) => <PostRow p={p} l={l} />)}</ol></section>}
-    {want && !['article', 'readme', 'product'].includes(want) && shown.length > 0 && <section class="wrap"><ol class="news">{shown.map((p) => <NewsRow p={p} l={l} />)}</ol></section>}
+    {want && !['article', 'product'].includes(want) && shown.length > 0 && <section class="wrap"><ol class="news">{shown.map((p) => <NewsRow p={p} l={l} />)}</ol></section>}
     {(!want || want === 'article') && book.length > 0 && <section class="wrap"><div class="section-head"><div><p class="eyebrow">{String(book.length).padStart(2, '0')} · handbook.index</p><h2>{u.handbook}</h2><p class="sub">{u.handbookP}</p></div></div>
       <ol class="chapters">{book.map((p, i) => <li class="reveal"><span class="n" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span><div><h3><a href={`/${l}/posts/${p.slug}`}>{pick(p, 'title', l)}</a></h3><p>{pick(p, 'excerpt', l)}</p></div><span class="t">{minutes(p, l)} {u.min}</span></li>)}</ol></section>}
     {(!want || want === 'article') && notes.length > 0 && <section class="wrap"><div class="section-head"><div><p class="eyebrow">{String(notes.length).padStart(2, '0')} · notes.index</p><h2>{u.notes}</h2><p class="sub">{u.notesP}</p></div></div>
       <ol class="posts">{notes.map((p) => <PostRow p={p} l={l} />)}</ol></section>}
-    {(!want || want === 'readme') && readmes.length > 0 && <section class="wrap"><div class="section-head"><div><p class="eyebrow">{String(readmes.length).padStart(2, '0')} · readme.index</p><h2>{k.readmes}</h2><p class="sub">{k.readmesP}</p></div></div>
-      <ol class="posts">{readmes.map((p) => <PostRow p={p} l={l} />)}</ol></section>}
   </> });
 });
 site.get('/posts/readme/:repo', async (c) => {
   const l = lang(c), t = T[l], u = U[l], k = K[l], org = c.env.GITHUB_ORG, db = c.env.DB;
-  const [p, all] = await Promise.all([db.prepare(`SELECT r.*, ${PROJECT_OF} FROM readmes r WHERE r.repo=?`).bind(org, c.req.param('repo')).first<Readme>(), posts(c, 200)]);
+  const [p, all] = await Promise.all([db.prepare(`SELECT r.*, ${PROJECT_OF} FROM readmes r WHERE r.repo=? AND r.body_en<>''`).bind(org, c.req.param('repo')).first<Readme>(), posts(c, 200)]);
   if (!p) return c.notFound();
-  const own = p[`body_${l}`] !== '', hl = own ? l : other(l), { html, toc } = await readmePage(db, org, p, hl);
+  const { html, toc } = await readmePage(db, org, p);
   const proj = p.project_id ? await db.prepare('SELECT id, name FROM projects WHERE id=?').bind(p.project_id).first<{ id: string; name: string }>() : null;
   const same = all.filter((x) => x.kind === 'readme'), i = same.findIndex((x) => x.id === p.repo), newer = i > 0 ? same[i - 1] : undefined, older = i >= 0 ? same[i + 1] : undefined;
   return Page(c, { l, path: `/posts/readme/${p.repo}`, title: pick(p, 'title', l), desc: pick(p, 'excerpt', l), article: true, children: <article class="wrap doc readme">
     <header class="doc-head"><p class="eyebrow">{k.kind.readme} / {p.repo}</p><h1>{pick(p, 'title', l)}</h1>{pick(p, 'excerpt', l) && <p class="lede">{pick(p, 'excerpt', l)}</p>}
-      <p class="meta"><span>{u.updated} <time datetime={p.updated_at}>{date(p.updated_at, l)}</time></span><span>{Math.max(1, Math.round(p[`len_${hl}`] / 1000))} {u.min}</span></p>
+      <p class="meta"><span>{u.updated} <time datetime={p.updated_at}>{date(p.updated_at, l)}</time></span><span>{Math.max(1, Math.round(p[`len_${l}`] / 1000))} {u.min}</span></p>
       <p class="actions"><a class="button" href={`https://github.com/${org}/${p.repo}`}>{k.onGithub}</a>{p.site && <a class="button ghost" href={p.site}>{t.visit}</a>}</p></header>
-    {!own && <p class="note">{t.only}</p>}
-    {hasDemo(p.repo) && raw(demoFigure(p.repo, l, pick(p, 'title', l)))}
-    <Doc toc={toc} html={html} l={l} hl={hl} />
+    {hasDemo(p.repo) && raw(demoFigure(p.repo, pick(p, 'title', l)))}
+    <Doc toc={toc} html={html} l={l} hl={l} />
     {proj && <aside class="byline"><a class="person" href={`/${l}/projects/${proj.id}`}><span class="face" aria-hidden="true">{initials(proj.name)}</span><span><small>{k.aboutProject}</small><b>{proj.name}</b></span></a></aside>}
     {(older || newer) && <nav class="pager" aria-label={`${u.prev} / ${u.next}`}>{older ? <a rel="prev" href={`/${l}/posts/${older.slug}`}><small>{u.prev}</small>{pick(older, 'title', l)}</a> : <span></span>}{newer && <a rel="next" href={`/${l}/posts/${newer.slug}`}><small>{u.next}</small>{pick(newer, 'title', l)}</a>}</nav>}
   </article> });
@@ -405,7 +345,7 @@ site.get('/posts/:slug', async (c) => {
     db.prepare('SELECT * FROM members WHERE github_id=? AND visible=1 AND in_org=1').bind(p.author_id).first<Member>(),
     p.project_id ? db.prepare('SELECT id, name FROM projects WHERE id=? AND visible=1').bind(p.project_id).first<{ id: string; name: string }>() : null,
   ]);
-  const own = l === 'vi' ? p.body_vi : p.body_en, src = pick(p, 'body', l), tags = tagsOf(p), { html, toc } = renderDoc(src);
+  const src = pick(p, 'body', l), tags = tagsOf(p), { html, toc } = renderDoc(src);
   // Previous and next stay inside the same kind of post, so the handbook reads as one sequence.
   const same = all.filter((x) => x.kind === p.kind), i = same.findIndex((x) => x.slug === p.slug), newer = i > 0 ? same[i - 1] : undefined, older = i >= 0 ? same[i + 1] : undefined;
   const near = all.filter((x) => x.slug !== p.slug).map((x) => [x, tagsOf(x).filter((g) => tags.includes(g)).length + (p.project_id && x.project_id === p.project_id ? 2 : 0)] as const).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3);
@@ -413,8 +353,8 @@ site.get('/posts/:slug', async (c) => {
   return Page(c, { l, path: `/posts/${p.slug}`, title: pick(p, 'title', l), desc: pick(p, 'excerpt', l), image: coverOf(p, l), article: true, children: <article class="wrap doc">
     <header class="doc-head"><p class="eyebrow">{[k.kind[p.kind] ?? k.kind.article, ...tags].join(' / ')}</p><h1>{pick(p, 'title', l)}</h1>{pick(p, 'excerpt', l) && <p class="lede">{pick(p, 'excerpt', l)}</p>}
       <p class="meta"><span>{t.by} {name}</span><time datetime={p.published_at!}>{date(p.published_at!, l)}</time><span>{Math.max(1, Math.round(src.length / 1000))} {u.min}</span>{changed && <span>{u.updated} <time datetime={p.updated_at}>{date(p.updated_at, l)}</time></span>}</p></header>
-    {p.kind === 'product' && hasDemo(p.project_id) ? raw(demoFigure(p.project_id, l, proj?.name ?? pick(p, 'title', l))) : p.cover && <img class="cover" src={inLang(p.cover, l)} alt="" />}{!own && <p class="note">{t.only}</p>}
-    <Doc toc={toc} html={html} l={l} hl={own ? l : other(l)} />
+    {p.kind === 'product' && hasDemo(p.project_id) ? raw(demoFigure(p.project_id, proj?.name ?? pick(p, 'title', l))) : p.cover && <img class="cover" src={p.cover} alt="" />}
+    <Doc toc={toc} html={html} l={l} hl={l} />
     {(who || proj) && <aside class="byline">
       {who && <a class="person" href={`/${l}/members#${anchor(who)}`}><Face m={who} size={72} /><span><small>{k.author}</small><b>{name}</b>{pick(who, 'role', l) && <em>{pick(who, 'role', l)}</em>}</span></a>}
       {proj && <a class="person" href={`/${l}/projects/${proj.id}`}><span class="face" aria-hidden="true">{initials(proj.name)}</span><span><small>{k.aboutProject}</small><b>{proj.name}</b></span></a>}
@@ -437,7 +377,7 @@ site.get('/members', async (c) => {
 });
 site.get('/join', async (c) => {
   const l = lang(c), t = T[l], s = await settings(c.env.DB), org = `https://github.com/${c.env.GITHUB_ORG}`;
-  const guideUrl = `${org}/.github/blob/main/CONTRIBUTING${l === 'vi' ? '.vi' : ''}.md`, loc = pick(s, 'location', l);
+  const guideUrl = `${org}/.github/blob/main/CONTRIBUTING.md`, loc = pick(s, 'location', l);
   return Page(c, { l, path: '/join', title: t.join, desc: pick(s, 'join', l), s, children: <><Head h={t.joinUs} p={pick(s, 'join', l)} at="join" />
     <section class="wrap">
       <ol class="steps three">{t.steps.map(([h, p]) => <li class="reveal"><h2>{h}</h2><p>{p}</p></li>)}</ol>
@@ -534,7 +474,7 @@ site.post('/contact', bodyLimit({ maxSize: 32_000, onError: (c) => c.text('Too l
 
 /* ---------- Policies ---------- */
 for (const id of POLICY_IDS) site.get(`/${id}`, async (c) => {
-  const l = lang(c), u = U[l], s = await settings(c.env.DB), d = POLICIES[id as PolicyId][l], contact = `/${l}/contact`;
+  const l = lang(c), u = U[l], s = await settings(c.env.DB), d = POLICIES[id as PolicyId], contact = `/${l}/contact`;
   const { html, toc } = renderDoc(d.body.replaceAll('{{email}}', s.email || `${c.env.PUBLIC_URL}${contact}`).replaceAll('{{contact}}', contact));
   return Page(c, { l, path: `/${id}`, title: d.title, desc: d.lede, s, children: <article class="wrap doc">
     <header class="doc-head"><p class="eyebrow">{u.policies}</p><h1>{d.title}</h1><p class="lede">{d.lede}</p><p class="meta"><span>{u.updated} <time datetime={UPDATED}>{date(UPDATED, l)}</time></span></p></header>
@@ -544,13 +484,17 @@ for (const id of POLICY_IDS) site.get(`/${id}`, async (c) => {
 });
 const x = (s: string) => s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 site.get('/rss.xml', async (c) => {
-  const l = lang(c), b = `${c.env.PUBLIC_URL}/${l}`, ps = await posts(c, 30);
+  const l = lang(c), b = `${c.env.PUBLIC_URL}/${l}`, ps = (await posts(c, 200)).filter((p) => p.kind !== 'readme').slice(0, 30);
   return c.body(`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Noosforge</title><link>${b}</link><description>${x(T[l].postDesc)}</description><language>${l}</language>${ps.map((p) =>
     `<item><title>${x(pick(p, 'title', l))}</title><link>${b}/posts/${p.slug}</link><guid>${b}/posts/${p.slug}</guid><pubDate>${new Date(p.published_at!).toUTCString()}</pubDate><description>${x(pick(p, 'excerpt', l))}</description></item>`).join('')}</channel></rss>`, 200, { 'Content-Type': 'application/rss+xml; charset=utf-8' });
 });
-app.route('/:lang{vi|en}', site);
+app.route('/en', site);
+/** The site had a Vietnamese half, and launch posts with Vietnamese addresses. Old links still arrive. */
+const moved = (path: string): string => path.replace(/^\/vi(?=\/|$)/, '/en').replace(/^(\/en\/posts\/)ra-mat-/, '$1introducing-').replace(/^(\/en\/posts\/)chin-du-an-mo$/, '$1nine-open-projects');
+app.all('/vi/*', (c) => c.redirect(moved(c.req.path) + new URL(c.req.url).search, 308));
 app.notFound((c) => {
-  const l: Lang = c.req.path.startsWith('/en') ? 'en' : 'vi', t = T[l];
+  const to = moved(c.req.path), l: Lang = 'en', t = T[l];
+  if (to !== c.req.path) return c.redirect(to, 308);
   c.status(404);
   return Page(c, { l, path: '', title: t.nf, desc: t.nfText, children: <><Head h={t.nf} p={t.nfText} at="404" /><section class="wrap"><p><a class="button" href={`/${l}`}>{t.back}</a></p></section></> });
 });

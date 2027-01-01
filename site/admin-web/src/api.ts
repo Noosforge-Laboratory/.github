@@ -1,20 +1,20 @@
 let csrf = '';
 export const setCsrf = (t: string) => { csrf = t; };
 const MSG: Record<string, string> = {
-  signed_out: 'Phiên đăng nhập đã hết. Hãy tải lại trang và đăng nhập lại.', csrf: 'Phiên không hợp lệ. Hãy tải lại trang.',
-  forbidden: 'Bạn không có quyền làm việc này.', admin_only: 'Chỉ quản trị viên làm được việc này.', taken: 'Đường dẫn này đã được dùng. Hãy chọn đường dẫn khác.',
-  conflict: 'Nội dung đã được thay đổi ở nơi khác. Hãy sao chép phần bạn vừa viết, tải lại trang rồi thử lại.', not_found: 'Không tìm thấy nội dung này.',
-  too_large: 'File quá lớn. Ảnh tối đa 1 MB.', not_image: 'Chỉ nhận ảnh PNG, JPEG hoặc WebP.', quota: 'Bạn đã dùng hết 50 MB dung lượng ảnh.', server: 'Máy chủ gặp lỗi. Hãy thử lại sau ít phút.',
+  signed_out: 'Your session has ended. Reload the page and sign in again.', csrf: 'The session is not valid. Reload the page.',
+  forbidden: 'You are not allowed to do this.', admin_only: 'Only an admin can do this.', taken: 'This address is already used. Pick another one.',
+  conflict: 'This was changed somewhere else. Copy what you just wrote, reload the page and try again.', not_found: 'This was not found.',
+  too_large: 'The file is too large. Pictures may have up to 1 MB.', not_image: 'Only PNG, JPEG or WebP pictures.', quota: 'You have used all 50 MB for pictures.', server: 'The server had a problem. Try again in a few minutes.',
 };
-const FIELD: Record<string, string> = { photo: 'ảnh', website: 'website cá nhân', facebook: 'link Facebook', linkedin: 'link LinkedIn', gallery: 'ảnh chụp giao diện', stack: 'công nghệ', status: 'trạng thái', process_vi: 'quy trình', process_en: 'quy trình', members: 'người tham gia', slug: 'đường dẫn (chỉ chữ thường không dấu, số và dấu gạch ngang)', title_vi: 'tiêu đề', cover: 'ảnh bìa', tags: 'thẻ', image: 'ảnh', repo: 'link mã nguồn (cần https://)', site: 'link trang web (cần https://)', link: 'link cá nhân (cần https://)', name: 'tên', id: 'mã dự án', email: 'email', form_url: 'link Google Form (cần https://)', facebook_url: 'link Facebook (cần https://)', location_vi: 'địa điểm', location_en: 'địa điểm', focus_vi: 'lĩnh vực', focus_en: 'lĩnh vực' };
+const FIELD: Record<string, string> = { photo: 'picture', website: 'personal website', facebook: 'Facebook link', linkedin: 'LinkedIn link', gallery: 'screenshots', stack: 'technology', status: 'status', process_en: 'how it is built', members: 'contributors', slug: 'address (lower case letters, numbers and hyphens)', title_en: 'title', body_en: 'text in English', cover: 'cover picture', tags: 'tags', image: 'picture', repo: 'link to the source code (needs https://)', site: 'link to the website (needs https://)', link: 'personal link (needs https://)', name: 'name', id: 'project id', email: 'email', form_url: 'Google Form link (needs https://)', facebook_url: 'Facebook link (needs https://)', location_en: 'location', focus_en: 'field' };
 export async function api<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
   const raw = body instanceof Blob;
   let r: Response;
   try {
     r = await fetch(`/api${path}`, { method, headers: { ...(method !== 'GET' && { 'X-CSRF': csrf }), ...(body !== undefined && !raw && { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : raw ? body : JSON.stringify(body) });
-  } catch { throw new Error('Không kết nối được máy chủ. Hãy kiểm tra mạng rồi thử lại.'); }
+  } catch { throw new Error('The server cannot be reached. Check your connection and try again.'); }
   const d = await r.json().catch(() => ({ error: 'server' })) as T & { error?: string; fields?: string[] };
-  if (!r.ok) throw Object.assign(new Error(d.error === 'invalid' ? `Hãy kiểm tra lại: ${[...new Set(d.fields?.map((f) => FIELD[f.split('.')[0]!] ?? f))].join(', ') || 'nội dung gửi lên'}.` : MSG[d.error ?? ''] ?? MSG.server), { status: r.status });
+  if (!r.ok) throw Object.assign(new Error(d.error === 'invalid' ? `Please check: ${[...new Set(d.fields?.map((f) => FIELD[f.split('.')[0]!] ?? f))].join(', ') || 'what was sent'}.` : MSG[d.error ?? ''] ?? MSG.server), { status: r.status });
   return d;
 }
 /** Shrinks the picture in the browser until it fits in 1 MB, then uploads it. */

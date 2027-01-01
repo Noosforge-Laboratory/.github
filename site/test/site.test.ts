@@ -17,7 +17,7 @@ const call = (who: Who | null, method: string, path: string, body?: unknown, hea
   method, headers: { ...(who && { Cookie: who.cookie, 'X-CSRF': 'good' }), Origin: A, 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : body instanceof Uint8Array ? (body as BodyInit) : JSON.stringify(body),
 }, env);
 const page = (path: string, headers = {}) => www.request(`https://www.test${path}`, { headers }, env);
-const post = (o = {}) => ({ slug: 'bai-dau', title_vi: 'Bài đầu', title_en: '', excerpt_vi: 'Tóm tắt', excerpt_en: '', body_vi: 'Nội dung bí mật', body_en: '', cover: '', tags: ['ai'], ...o });
+const post = (o = {}) => ({ slug: 'first-post', title_vi: '', title_en: 'First post', excerpt_vi: '', excerpt_en: 'Summary', body_vi: '', body_en: 'Secret text', cover: '', tags: ['ai'], ...o });
 const make = async (who: Who, o = {}) => (await (await call(who, 'POST', '/api/posts', post(o))).json<{ id: string }>()).id;
 
 beforeAll(() => applyD1Migrations(env.DB, env.TEST_MIGRATIONS));
@@ -56,15 +56,14 @@ describe('posts', () => {
   });
   it('goes from draft to review to published, and only then is public', async () => {
     const id = await make(as('an'));
-    const hidden = async () => { for (const p of ['/vi', '/vi/posts', '/vi/rss.xml', '/sitemap.xml']) expect(await (await page(p)).text()).not.toContain('bai-dau'); expect((await page('/vi/posts/bai-dau')).status).toBe(404); };
+    const hidden = async () => { for (const p of ['/en', '/en/posts', '/en/rss.xml', '/sitemap.xml']) expect(await (await page(p)).text()).not.toContain('first-post'); expect((await page('/en/posts/first-post')).status).toBe(404); };
     await hidden();
     expect((await call(as('an'), 'POST', `/api/posts/${id}/status`, { status: 'review', version: 1 })).status).toBe(200);
     await hidden();
     expect((await call(as('boss'), 'POST', `/api/posts/${id}/status`, { status: 'published', version: 1 })).status).toBe(409); // not the version on screen
     expect((await call(as('boss'), 'POST', `/api/posts/${id}/status`, { status: 'published', version: 2 })).status).toBe(200);
-    expect(await (await page('/vi/posts/bai-dau')).text()).toContain('Nội dung bí mật');
-    expect(await (await page('/en/posts/bai-dau')).text()).toContain('only available in Vietnamese');
-    expect((await call(as('an'), 'PUT', `/api/posts/${id}`, { ...post({ body_vi: 'đổi' }), version: 3 })).status).toBe(403);
+    expect(await (await page('/en/posts/first-post')).text()).toContain('Secret text');
+    expect((await call(as('an'), 'PUT', `/api/posts/${id}`, { ...post({ body_en: 'changed' }), version: 3 })).status).toBe(403);
     expect((await call(as('an'), 'DELETE', `/api/posts/${id}`, {})).status).toBe(403);
   });
   it('rejects stale edits, duplicate addresses and unsafe links', async () => {
@@ -72,7 +71,7 @@ describe('posts', () => {
     expect((await call(as('an'), 'PUT', `/api/posts/${id}`, { ...post(), version: 1 })).status).toBe(200);
     expect((await call(as('an'), 'PUT', `/api/posts/${id}`, { ...post(), version: 1 })).status).toBe(409);
     expect((await call(as('binh'), 'POST', '/api/posts', post())).status).toBe(409);
-    for (const o of [{ slug: '../x' }, { slug: 'b', cover: 'javascript:alert(1)' }, { slug: 'b', title_vi: ' ' }]) expect((await call(as('an'), 'POST', '/api/posts', post(o))).status).toBe(400);
+    for (const o of [{ slug: '../x' }, { slug: 'b', cover: 'javascript:alert(1)' }, { slug: 'b', title_en: ' ', title_vi: 'Bài' }]) expect((await call(as('an'), 'POST', '/api/posts', post(o))).status).toBe(400);
   });
 });
 
@@ -132,11 +131,25 @@ describe('GitHub sign-in', () => {
 });
 
 describe('public pages', () => {
-  it('render in both languages with strict headers', async () => {
-    for (const p of ['', '/about', '/projects', '/posts', '/members', '/join']) for (const l of ['vi', 'en']) { const r = await page(`/${l}${p}`); expect(r.status, l + p).toBe(200); expect(await r.text()).toContain(`<html lang="${l}"`); expect(r.headers.get('content-security-policy')).toContain("script-src 'self'"); }
+  it('render in English with strict headers', async () => {
+    for (const p of ['', '/about', '/projects', '/posts', '/members', '/join']) { const r = await page(`/en${p}`), html = await r.text(); expect(r.status, p).toBe(200); expect(html).toContain('<html lang="en"'); expect(html).not.toMatch(/Tiếng Việt|hreflang|"\/vi/); expect(r.headers.get('content-security-policy')).toContain("script-src 'self'"); }
     expect(await (await page('/en/about')).text()).toContain('What Noosforge is');
-    expect((await page('/vi/khong-co')).status).toBe(404);
+    expect((await page('/en/not-there')).status).toBe(404); expect((await page('/not-there')).status).toBe(404);
     expect((await page('/', { 'Accept-Language': 'vi' })).headers.get('location')).toBe('/en'); expect((await page('/')).headers.get('location')).toBe('/en');
+  });
+  it('sends old Vietnamese addresses to the English page', async () => {
+    for (const [from, to] of [['/vi', '/en'], ['/vi/posts?kind=product', '/en/posts?kind=product'], ['/vi/projects/noosync', '/en/projects/noosync'], ['/vi/posts/ra-mat-noosync', '/en/posts/introducing-noosync'], ['/en/posts/ra-mat-noosync', '/en/posts/introducing-noosync'], ['/vi/posts/chin-du-an-mo', '/en/posts/nine-open-projects']] as const) { const r = await page(from); expect([r.status, r.headers.get('location')], from).toEqual([308, to]); }
+    expect((await page('/en/posts/introducing-nothing')).status).toBe(404); expect((await page('/video')).status).toBe(404);
+    expect(await (await page('/sitemap.xml')).text()).not.toContain('/vi');
+  });
+  it('shows a post only with an English text, and does not publish one without', async () => {
+    const id = await make(as('boss'), { body_en: ' ', body_vi: 'Chữ' });
+    expect((await call(as('boss'), 'POST', `/api/posts/${id}/status`, { status: 'published', version: 1 })).status).toBe(400);
+    await env.DB.prepare("UPDATE posts SET status='published', published_at='2026-12-20T00:00:00Z', body_en='' WHERE id=?").bind(id).run();
+    expect((await page('/en/posts/first-post')).status).toBe(404); expect(await (await page('/en/posts')).text()).not.toContain('first-post');
+    await env.DB.prepare("UPDATE posts SET body_en='Text' WHERE id=?").bind(id).run();
+    expect((await page('/en/posts/first-post')).status).toBe(200);
+    expect((await call(as('boss'), 'PUT', `/api/posts/${id}`, { ...post({ body_en: '' }), version: 1 })).status).toBe(400);
   });
   it('shows a project detail page and only embeds allowed video hosts', async () => {
     const proj = (o = {}) => ({ id: 'demo-proj', name: 'Demo Project', summary_vi: 'Tóm tắt', summary_en: 'Summary', image: '', repo: '', site: '', body_vi: 'Chi tiết **đậm**', body_en: 'Details', video: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', visible: true, position: 1, ...o });
@@ -152,16 +165,16 @@ describe('public pages', () => {
     expect((await call(as('boss'), 'PUT', '/api/projects/demo-proj', proj({ video: 'https://evil.test/x' }))).status).toBe(400);
   });
   it('escapes stored text', async () => {
-    const id = await make(as('boss'), { title_vi: '<script>x</script>', excerpt_vi: '"><img src=x>' });
+    const id = await make(as('boss'), { title_en: '<script>x</script>', excerpt_en: '"><img src=x>' });
     await call(as('boss'), 'POST', `/api/posts/${id}/status`, { status: 'published', version: 1 });
-    for (const p of ['/vi', '/vi/posts', '/vi/posts/bai-dau', '/vi/rss.xml']) { const h = await (await page(p)).text(); expect(h).not.toContain('<script>x'); expect(h).not.toContain('"><img src=x>'); }
+    for (const p of ['/en', '/en/posts', '/en/posts/first-post', '/en/rss.xml']) { const h = await (await page(p)).text(); expect(h).not.toContain('<script>x'); expect(h).not.toContain('"><img src=x>'); }
   });
 });
 
 describe('contact form', () => {
   const send = async (o: Record<string, string> = {}, ip = '203.0.113.7', age = 10_000) => {
     const body = new URLSearchParams({ kind: 'partner', name: 'Lan', email: 'lan@example.org', org: 'Example School', body: 'Chúng tôi muốn hợp tác <b>cùng</b> Noosforge.', t: await formToken(await salt(env.DB), Date.now() - age), ...o });
-    return www.request('https://www.test/vi/contact', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'CF-Connecting-IP': ip }, body }, env);
+    return www.request('https://www.test/en/contact', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'CF-Connecting-IP': ip }, body }, env);
   };
   const stored = async () => (await env.DB.prepare('SELECT * FROM messages').all<{ body: string; sender: string; kind: string }>()).results;
 
@@ -172,7 +185,7 @@ describe('contact form', () => {
     expect(await form.text()).toMatch(/value="security" checked/);
     const r = await send();
     expect(r.status).toBe(303);
-    expect(r.headers.get('location')).toBe('/vi/contact?sent=1');
+    expect(r.headers.get('location')).toBe('/en/contact?sent=1');
     const rows = await stored();
     expect(rows).toHaveLength(1);
     expect(rows[0]!.sender).toMatch(/^[0-9a-f]{64}$/);
@@ -208,10 +221,10 @@ describe('contact form', () => {
 });
 
 describe('team, policies and documentation pages', () => {
-  it('serves each policy in both languages and a current security.txt', async () => {
-    for (const p of ['privacy', 'disclosure', 'conduct', 'terms']) for (const l of ['vi', 'en']) {
-      const r = await page(`/${l}/${p}`);
-      expect(r.status, `${l}/${p}`).toBe(200);
+  it('serves each policy and a current security.txt', async () => {
+    for (const p of ['privacy', 'disclosure', 'conduct', 'terms']) {
+      const r = await page(`/en/${p}`);
+      expect(r.status, p).toBe(200);
       const html = await r.text();
       expect(html).not.toContain('{{');
       expect(html).toContain('class="toc"');
@@ -233,16 +246,16 @@ describe('team, policies and documentation pages', () => {
     expect(renderMarkdown('# A')).toBe('<h2>A</h2>\n'); // short text elsewhere gets no ids
   });
   it('shows a published post as a document with a table of contents, grouped in the index', async () => {
-    const id = await make(as('boss'), { slug: 'so-tay', tags: ['security'], body_vi: '# Mở đầu\n\nA\n\n# Quy trình\n\nB' });
-    const other = await make(as('boss'), { slug: 'ghi-chep', tags: ['vision'], title_vi: 'Ghi chép' });
+    const id = await make(as('boss'), { slug: 'so-tay', tags: ['security'], body_en: '# Start\n\nA\n\n# The process\n\nB' });
+    const other = await make(as('boss'), { slug: 'ghi-chep', tags: ['vision'], title_en: 'A note' });
     for (const x of [id, other]) expect((await call(as('boss'), 'POST', `/api/posts/${x}/status`, { status: 'published', version: 1 })).status).toBe(200);
-    const html = await (await page('/vi/posts/so-tay')).text();
-    expect(html).toContain('<a href="#s-quy-trinh">Quy trình</a>');
-    expect(html).toContain('<h2 id="s-quy-trinh">');
-    const index = await (await page('/vi/posts')).text();
+    const html = await (await page('/en/posts/so-tay')).text();
+    expect(html).toContain('<a href="#s-the-process">The process</a>');
+    expect(html).toContain('<h2 id="s-the-process">');
+    const index = await (await page('/en/posts')).text();
     expect(index).toContain('class="chapters"');
-    expect(index.indexOf('Sổ tay bảo mật')).toBeLessThan(index.indexOf('Ghi chép của lab'));
-    expect(index).not.toContain('Nội dung bí mật'); // lists never carry the article text
+    expect(index.indexOf('Security handbook')).toBeLessThan(index.indexOf('Lab notes'));
+    expect(index).not.toContain('Secret text'); // lists never carry the article text
   });
   it('keeps hand-added members through a GitHub sync and shows only what was filled in', async () => {
     const { id } = await (await call(as('boss'), 'POST', '/api/members', { name: 'Trần Thị B' })).json<{ id: number }>();
@@ -278,19 +291,19 @@ describe('team, policies and documentation pages', () => {
   });
   it('publishes announcements and product news apart from articles, and only admins pin', async () => {
     expect((await call(as('an'), 'POST', '/api/posts', post({ slug: 'la', kind: 'press-release' }))).status).toBe(400);
-    const mine = await make(as('an'), { slug: 'giai-phap', kind: 'solution', title_vi: 'Giải pháp của An', pinned: true });
+    const mine = await make(as('an'), { slug: 'giai-phap', kind: 'solution', title_en: 'The solution of An', pinned: true });
     expect((await (await call(as('an'), 'GET', `/api/posts/${mine}`)).json<{ pinned: boolean; kind: string }>())).toMatchObject({ pinned: false, kind: 'solution' });
-    const news = await make(as('boss'), { slug: 'ra-mat', kind: 'product', title_vi: 'Ra mắt bản mới', project_id: 'noosync', pinned: true });
-    const art = await make(as('boss'), { slug: 'bai-thuong', title_vi: 'Bài thường' });
+    const news = await make(as('boss'), { slug: 'ra-mat', kind: 'product', title_en: 'A new release', project_id: 'noosync', pinned: true });
+    const art = await make(as('boss'), { slug: 'bai-thuong', title_en: 'Plain article' });
     for (const x of [mine, news, art]) expect((await call(as('boss'), 'POST', `/api/posts/${x}/status`, { status: 'published', version: 1 })).status).toBe(200);
-    const home = await (await page('/vi')).text();
-    expect(home).toMatch(/class="flash" href="\/vi\/posts\/ra-mat"/); // the pinned one leads
+    const home = await (await page('/en')).text();
+    expect(home).toMatch(/class="flash" href="\/en\/posts\/ra-mat"/); // the pinned one leads
     expect(home).toContain('id="news"');
-    const only = await (await page('/vi/posts?kind=solution')).text();
-    expect(only).toContain('Giải pháp của An');
-    expect(only).not.toContain('Bài thường');
-    expect(await (await page('/vi/posts?kind=nonsense')).text()).toContain('Bài thường'); // an unknown filter shows everything
-    expect(await (await page('/vi/projects/noosync')).text()).toContain('Ra mắt bản mới');
+    const only = await (await page('/en/posts?kind=solution')).text();
+    expect(only).toContain('The solution of An');
+    expect(only).not.toContain('Plain article');
+    expect(await (await page('/en/posts?kind=nonsense')).text()).toContain('Plain article'); // an unknown filter shows everything
+    expect(await (await page('/en/projects/noosync')).text()).toContain('A new release');
     expect((await (await call(as('an'), 'GET', '/api/project-names')).json<{ id: string }[]>()).some((x) => x.id === 'noosync')).toBe(true);
   });
   it('shows what a hand-added member studies and their GitHub account', async () => {
@@ -298,25 +311,25 @@ describe('team, policies and documentation pages', () => {
     const base = { name: 'Lê Văn Mẫu', role_vi: '', role_en: '', focus_vi: '', focus_en: '', bio_vi: '', bio_en: '', link: '', photo: '', email: '', website: '', facebook: '', linkedin: '', visible: true, position: 5 };
     expect((await call(as('boss'), 'PUT', `/api/members/${id}`, { ...base, github: 'https://github.com/mau' })).status).toBe(400); // a user name, not a link
     expect((await call(as('boss'), 'PUT', `/api/members/${id}`, { ...base, github: 'le-van-mau', major_vi: 'An toàn thông tin', major_en: 'Information Security', school_vi: 'Đại học Mẫu', school_en: 'Example University', class_of: '2027' })).status).toBe(200);
-    const vi = await (await page('/vi/members')).text(), en = await (await page('/en/members')).text();
-    expect(vi).toContain('An toàn thông tin');
-    expect(vi).toContain('Đại học Mẫu');
-    expect(vi).toContain('href="https://github.com/le-van-mau"');
-    expect(vi).toContain('src="https://github.com/le-van-mau.png?size=240"');
+    const en = await (await page('/en/members')).text();
+    expect(en).toContain('Information Security'); expect(en).not.toContain('An toàn thông tin');
+    expect(en).toContain('Example University');
+    expect(en).toContain('href="https://github.com/le-van-mau"');
+    expect(en).toContain('src="https://github.com/le-van-mau.png?size=240"');
     expect(en).toMatch(/<dt>Class of<\/dt><dd>2027<\/dd>/);
   });
-  it('ships a phone menu with every destination and the language switch', async () => {
-    const html = await (await page('/vi/about')).text(), panel = html.slice(html.indexOf('<dialog id="menu-panel"'), html.indexOf('</dialog>'));
+  it('ships a phone menu with every destination', async () => {
+    const html = await (await page('/en/about')).text(), panel = html.slice(html.indexOf('<dialog id="menu-panel"'), html.indexOf('</dialog>'));
     expect(html).toMatch(/<button type="button" id="menu"[^>]*aria-controls="menu-panel"[^>]*aria-expanded="false"/);
-    for (const h of ['/vi"', '/vi/about"', '/vi/projects"', '/vi/posts"', '/vi/members"', '/vi/join"', '/vi/contact"', '/en/about"']) expect(panel).toContain(`href="${h}`);
-    expect(panel).toMatch(/href="\/vi\/about" aria-current="page"/);
+    for (const h of ['/en"', '/en/about"', '/en/projects"', '/en/posts"', '/en/members"', '/en/join"', '/en/contact"']) expect(panel).toContain(`href="${h}`);
+    expect(panel).toMatch(/href="\/en\/about" aria-current="page"/);
     expect(html).toContain('viewport-fit=cover');
   });
 });
 
 describe('READMEs as posts', () => {
   const HEAD = (name: string, a: string, b: string) => `<a id="top"></a>\n\n<div align="center">\n\n<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="d.png">\n  <img src="l.png" alt="Logo" width="96">\n</picture>\n\n<h1>${name}</h1>\n\n<p><b>${a}</b></p>\n\n<p>${b}</p>\n\n<p>\n<img src="https://img.shields.io/badge/x-y-z" alt="badge">\n</p>\n\n<p>\n<a href="#use"><b>Use</b></a>\n</p>\n\n</div>\n\n---\n\n`;
-  const show = (src: string, lang: 'vi' | 'en' = 'en') => renderReadme(src, { org: 'Org', repo: 'tool', branch: 'main', lang });
+  const show = (src: string) => renderReadme(src, { org: 'Org', repo: 'tool', branch: 'main' });
 
   it('takes name and sentences out of the centred head', () => {
     expect(splitReadme(HEAD('Tool &amp; Co', 'Does a thing', 'It does it<br>well.') + '## Use\n\nText', 'tool')).toEqual({ title: 'Tool & Co', excerpt: 'Does a thing. It does it well.', body: '## Use\n\nText' });
@@ -335,11 +348,11 @@ describe('READMEs as posts', () => {
     }
   });
   it('points links and pictures of the repository to GitHub, and sections to this page', () => {
-    const { html, toc } = show('## 1. Cài đặt\n\n[a](docs/A.md#x) [b](../../releases) [h](/docs/B.md) [c](README.vi.md) [d](README.md#use) [e](#1-cài-đặt) [f](#không-có) [g](https://x.test/y)\n\n![s](./img/a b.png) ![t](docs/t.png)\n\n[![n](https://img.shields.io/x)](LICENSE)\n\n```mermaid\ngraph TD\n```\n\n### Deep\n', 'vi');
+    const { html, toc } = show('## 1. Cài đặt\n\n[a](docs/A.md#x) [b](../../releases) [h](/docs/B.md) [c](README.vi.md) [d](README.md#use) [e](#1-cài-đặt) [f](#không-có) [g](https://x.test/y)\n\n![s](./img/a b.png) ![t](docs/t.png)\n\n[![n](https://img.shields.io/x)](LICENSE)\n\n```mermaid\ngraph TD\n```\n\n### Deep\n');
     expect(toc).toEqual([{ id: 's-cai-dat', text: 'Cài đặt', depth: 2 }, { id: 's-deep', text: 'Deep', depth: 3 }]);
-    for (const u of ['https://github.com/Org/tool/blob/main/docs/A.md#x', 'https://github.com/Org/tool/releases', 'https://github.com/Org/tool/blob/main/docs/B.md', '/vi/posts/readme/tool', '/en/posts/readme/tool', '#s-cai-dat', `https://github.com/Org/tool#${encodeURIComponent('không-có')}`, 'https://x.test/y']) expect(html).toContain(`href="${u}"`);
+    for (const u of ['https://github.com/Org/tool/blob/main/docs/A.md#x', 'https://github.com/Org/tool/releases', 'https://github.com/Org/tool/blob/main/docs/B.md', 'https://github.com/Org/tool/blob/main/README.vi.md', '/en/posts/readme/tool', '#s-cai-dat', `https://github.com/Org/tool#${encodeURIComponent('không-có')}`, 'https://x.test/y']) expect(html).toContain(`href="${u}"`);
     expect(html).toContain('src="/readme-files/tool/docs/t.png"');
-    expect(html).toContain('Xem sơ đồ này trên GitHub');
+    expect(html).toContain('See this diagram on GitHub');
     expect(html).not.toMatch(/shields|graph TD|<a [^>]*><\/a>/);
   });
   it('keeps one picture for dark pages and one for light ones', () => {
@@ -371,17 +384,19 @@ describe('READMEs as posts', () => {
   }); return asked; };
   const repo = (name: string, o = {}) => ({ name, private: false, visibility: 'public', fork: false, default_branch: 'main', homepage: '', pushed_at: '2026-12-30T00:00:00Z', ...o });
 
-  it('copies public repositories, and shows them in both languages without anybody doing anything', async () => {
+  it('copies public repositories, and shows their English README without anybody doing anything', async () => {
     github({ repos: [repo('tool', { homepage: 'https://tool.test' }), repo('.github'), repo('org.github.io'), repo('copy', { fork: true }), repo('secret', { private: true, visibility: 'private' }), repo('empty')],
       files: { 'tool:README.md': HEAD('Tool', 'Does it', 'Very well.') + '## Use\n\nEnglish text', 'tool:README.vi.md': HEAD('Tool', 'Làm việc đó', 'Rất tốt.') + '## Cách dùng\n\nTiếng Việt', '.github:README.md': '# A', 'org.github.io:README.md': '# A', 'copy:README.md': '# A', 'secret:README.md': '# Secret' } });
     expect(await syncReadmes(env)).toEqual({ saved: ['tool'], removed: [] });
-    const list = await (await page('/vi/posts')).text();
-    expect(list).toContain('href="/vi/posts/readme/tool"'); expect(list).toContain('Làm việc đó. Rất tốt.'); expect(list).not.toContain('Secret');
-    const vi_ = await (await page('/vi/posts/readme/tool')).text(), en = await (await page('/en/posts/readme/tool')).text();
-    expect(vi_).toContain('Tiếng Việt'); expect(vi_).toContain('id="s-cach-dung"'); expect(vi_).toContain('href="https://tool.test"'); expect(en).toContain('English text');
-    for (const p of ['/sitemap.xml', '/en/rss.xml', '/en']) expect(await (await page(p)).text()).toContain('/posts/readme/tool');
-    expect((await page('/vi/posts/readme/secret')).status).toBe(404);
-    expect((await page('/vi/posts?kind=readme')).status).toBe(200);
+    // It stands among the projects. The page with the posts holds posts only.
+    const list = await (await page('/en/projects')).text();
+    expect(list).toContain('href="/en/posts/readme/tool"'); expect(list).toContain('Does it. Very well.'); expect(list).not.toContain('Secret');
+    for (const p of ['/en/posts', '/en/rss.xml', '/en']) expect(await (await page(p)).text(), p).not.toContain('/posts/readme/');
+    const en = await (await page('/en/posts/readme/tool')).text();
+    expect(en).toContain('English text'); expect(en).toContain('id="s-use"'); expect(en).toContain('href="https://tool.test"'); expect(en).not.toContain('Cách dùng');
+    for (const p of ['/sitemap.xml']) expect(await (await page(p)).text()).toContain('/posts/readme/tool');
+    expect((await page('/en/posts/readme/secret')).status).toBe(404);
+    expect((await page('/en/posts?kind=readme')).status).toBe(200);
   });
   it('reads again only what changed, and keeps everything while GitHub does not answer', async () => {
     const f: Fake = { repos: [repo('tool'), repo('other')], files: { 'tool:README.md': '# Tool\n\nOne', 'other:README.md': '# Other\n\nTwo' } };
@@ -389,7 +404,6 @@ describe('READMEs as posts', () => {
     const first = await (await page('/en/posts/readme/tool')).text(); expect(first).toContain('One');
     expect((await env.DB.prepare("SELECT page_en FROM readmes WHERE repo='tool'").first<{ page_en: string }>())!.page_en).toContain('One');
     expect(await (await page('/en/posts/readme/tool')).text()).toBe(first);
-    expect(await (await page('/vi/posts/readme/tool')).text()).toContain('One');
     let asked = github(f); await syncReadmes(env); expect(asked).toHaveLength(1);
     const now = { ...f, repos: [repo('tool', { pushed_at: '2026-12-31T00:00:00Z' }), repo('other')], files: { ...f.files, 'tool:README.md': '# Tool\n\nThree' } };
     for (const down of [/^\/orgs/, /contents/]) { github({ ...now, down }); expect(await syncReadmes(env)).toEqual({ saved: [], removed: [] }); }
@@ -398,9 +412,9 @@ describe('READMEs as posts', () => {
   });
   it('lists a repository under projects until it has a project page, which then links to the README', async () => {
     github({ repos: [repo('noosync'), repo('tool')], files: { 'noosync:README.md': '# NooSync\n\nOne', 'tool:README.md': '# Tool\n\nTwo' } }); await syncReadmes(env);
-    const list = await (await page('/vi/projects')).text();
-    expect(list.slice(list.indexOf('class="projects"'), list.indexOf('</section>', list.indexOf('class="projects"')))).toContain('href="/vi/posts/readme/tool"'); expect(list).not.toContain('Các dự án khác');
-    expect(list).toContain('href="/vi/posts/readme/tool"'); expect(list).not.toContain('/posts/readme/noosync'); expect(list).toContain('href="/vi/projects/noosync"');
+    const list = await (await page('/en/projects')).text();
+    expect(list.slice(list.indexOf('class="projects"'), list.indexOf('</section>', list.indexOf('class="projects"')))).toContain('href="/en/posts/readme/tool"'); expect(list).not.toContain('More projects');
+    expect(list).toContain('href="/en/posts/readme/tool"'); expect(list).not.toContain('/posts/readme/noosync'); expect(list).toContain('href="/en/projects/noosync"');
     expect(await (await page('/en/projects/noosync')).text()).toContain('href="/en/posts/readme/noosync"');
     expect(await (await page('/en/posts/readme/noosync')).text()).toContain('href="/en/projects/noosync"');
   });
@@ -414,19 +428,18 @@ describe('READMEs as posts', () => {
 });
 
 describe('moving pictures of the projects', () => {
-  const post = (o: object) => ({ slug: 'ra-mat-noosync', title_vi: 'Ra mắt', title_en: 'Launch', excerpt_vi: '', excerpt_en: '', body_vi: 'Chữ', body_en: 'Text', cover: '', tags: [], kind: 'product', project_id: 'noosync', ...o });
+  const post = (o: object) => ({ slug: 'introducing-noosync', title_vi: '', title_en: 'Launch', excerpt_vi: '', excerpt_en: '', body_vi: '', body_en: 'Text', cover: '', tags: [], kind: 'product', project_id: 'noosync', ...o });
   const publish = async (o: object) => { const { id } = await (await call(as('boss'), 'POST', '/api/posts', post(o))).json<{ id: string }>(); await env.DB.prepare("UPDATE posts SET status='published', published_at='2026-12-20T00:00:00Z' WHERE id=?").bind(id).run(); };
-  it('shows one on the page of its project, in the language of the page, with a still for less movement', async () => {
+  it('shows one on the page of its project, with a still for less movement', async () => {
     const html = await (await page('/en/projects/noosync')).text();
     expect(html).toContain('<source media="(prefers-reduced-motion: reduce)" srcset="/img/demo/noosync-en-still.webp"><img src="/img/demo/noosync-en.webp" alt="NooSync in use"');
-    expect(await (await page('/vi/projects/noosync')).text()).toContain('/img/demo/noosync-vi.webp');
-    expect(await (await page('/vi/projects/noospire')).text()).not.toContain('class="demo"');
+    expect(await (await page('/en/projects/noospire')).text()).not.toContain('class="demo"');
   });
   it('shows it on a launch post and its card, and the launch among the launches', async () => {
     await publish({});
-    expect(await (await page('/vi/posts/ra-mat-noosync')).text()).toContain('data-moving="/img/demo/noosync-vi.webp"');
-    const list = await (await page('/vi/posts')).text();
-    expect(list).toContain('Ra mắt dự án'); expect(list).toContain('src="/img/demo/noosync-vi-still.webp"');
+    expect(await (await page('/en/posts/introducing-noosync')).text()).toContain('data-moving="/img/demo/noosync-en.webp"');
+    const list = await (await page('/en/posts')).text();
+    expect(list).toContain('Project launches'); expect(list).toContain('src="/img/demo/noosync-en-still.webp"');
     expect((await page('/en/posts?kind=product')).status).toBe(200);
   });
   it('shows a picture with its caption, which opens large, and never markup from a caption', () => {
@@ -436,12 +449,6 @@ describe('moving pictures of the projects', () => {
       expect(html).toContain('<figcaption>What &lt;b&gt;it&lt;/b&gt; shows</figcaption></figure>');
       expect(html).toContain('<p><img src="/img/y.webp" alt="plain"'); expect(html).not.toContain('javascript:');
     }
-  });
-  it('shows a picture of the site in the language of the page', async () => {
-    await env.DB.prepare(`UPDATE projects SET image='/img/projects/a-vi.webp', gallery='["/img/projects/b-vi.webp","/img/c-vi.webp"]' WHERE id='noosync'`).run();
-    const en = await (await page('/en/projects/noosync')).text(), vi = await (await page('/vi/projects/noosync')).text();
-    expect(en).toContain('/img/projects/a-en.webp'); expect(en).toContain('/img/projects/b-en.webp'); expect(en).not.toContain('b-vi.webp'); expect(en).toContain('/img/c-vi.webp');
-    expect(vi).toContain('/img/projects/b-vi.webp');
   });
   it('can stand in a text, outside of any paragraph, and only if there is one', async () => {
     const { html } = renderDoc('A\n\n![Noospress "x"](/img/demo/noospress-en.webp)\n\n![no](/img/demo/constructor-en.webp)');
