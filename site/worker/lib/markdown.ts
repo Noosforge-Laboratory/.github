@@ -1,3 +1,4 @@
+import { demoFigure, hasDemo } from './demos';
 import { Marked } from 'marked';
 
 export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -51,6 +52,8 @@ const md = new Marked({
     },
     image({ href, text }) {
       if (foreign) return foreign.image(href, text);
+      const demo = /^\/img\/demo\/([a-z-]+)-(vi|en)\.webp$/.exec(href);
+      if (demo && hasDemo(demo[1]!)) return demoFigure(demo[1]!, demo[2] as 'vi' | 'en', text, true);
       const u = safeUrl(href, true);
       return u ? `<img src="${esc(u)}" alt="${esc(text)}" loading="lazy">` : esc(text);
     },
@@ -61,5 +64,6 @@ export const renderMarkdown = (src: string): string => md.parse(src, { async: fa
 export function renderDoc(src: string, from: Foreign | null = null): { html: string; toc: TocItem[] } {
   const list: TocItem[] = [];
   toc = list; foreign = from;
-  try { return { html: md.parse(src, { async: false }) as string, toc: list }; } finally { toc = null; foreign = null; }
+  // A moving picture is a figure of its own, not a part of a paragraph.
+  try { return { html: (md.parse(src, { async: false }) as string).replace(/<p>(<figure class="demo"[\s\S]*?<\/figure>)<\/p>/g, '$1'), toc: list }; } finally { toc = null; foreign = null; }
 }

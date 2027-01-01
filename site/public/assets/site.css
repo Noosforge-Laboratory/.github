@@ -418,3 +418,11 @@ dialog.menu[open] { display: flex; flex-direction: column; } dialog.menu::backdr
 .readme .prose thead:not(:has(th:not(:empty))) { display: none; }
 .readme .diagram a { font: 500 .85rem/1.4 var(--mono); }
 .readme .doc-head .actions { margin-top: 1.6rem; }
+
+/* A moving picture of a project, with a line that says what is real in it. */
+.demo { position: relative; margin: 0 0 2.75rem; max-width: 62rem; }
+.demo img { display: block; width: 100%; height: auto; border-radius: .9rem; border: 1px solid var(--line-2); background: #0b0b0c; }
+.demo figcaption { margin-top: .75rem; padding-right: 6rem; font-size: .88rem; line-height: 1.5; color: var(--soft); }
+.demo button { position: absolute; right: 0; bottom: 0; min-height: 2rem; padding: 0 .85rem; border: 1px solid var(--line-2); border-radius: .5rem; background: transparent; color: var(--ink); font: 500 .78rem/1 var(--mono); cursor: pointer; }
+.demo button:hover { background: var(--bg-2); }
+.doc > .demo { margin: 2rem 0 0; } .prose .demo { margin: 1.25rem 0 1.5rem; } .prose .demo img { margin: 0; }

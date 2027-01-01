@@ -411,3 +411,25 @@ describe('READMEs as posts', () => {
     expect((await page('/en/posts/readme/tool')).status).toBe(404);
   });
 });
+
+describe('moving pictures of the projects', () => {
+  const post = (o: object) => ({ slug: 'ra-mat-noosync', title_vi: 'Ra mắt', title_en: 'Launch', excerpt_vi: '', excerpt_en: '', body_vi: 'Chữ', body_en: 'Text', cover: '', tags: [], kind: 'product', project_id: 'noosync', ...o });
+  const publish = async (o: object) => { const { id } = await (await call(as('boss'), 'POST', '/api/posts', post(o))).json<{ id: string }>(); await env.DB.prepare("UPDATE posts SET status='published', published_at='2026-12-20T00:00:00Z' WHERE id=?").bind(id).run(); };
+  it('shows one on the page of its project, in the language of the page, with a still for less movement', async () => {
+    const html = await (await page('/en/projects/noosync')).text();
+    expect(html).toContain('<source media="(prefers-reduced-motion: reduce)" srcset="/img/demo/noosync-en-still.webp"><img src="/img/demo/noosync-en.webp" alt="NooSync in use"');
+    expect(await (await page('/vi/projects/noosync')).text()).toContain('/img/demo/noosync-vi.webp');
+    expect(await (await page('/vi/projects/noospire')).text()).not.toContain('class="demo"');
+  });
+  it('shows it on a launch post and its card, and the launch among the launches', async () => {
+    await publish({});
+    expect(await (await page('/vi/posts/ra-mat-noosync')).text()).toContain('data-moving="/img/demo/noosync-vi.webp"');
+    const list = await (await page('/vi/posts')).text();
+    expect(list).toContain('Ra mắt dự án'); expect(list).toContain('src="/img/demo/noosync-vi-still.webp"');
+    expect((await page('/en/posts?kind=product')).status).toBe(200);
+  });
+  it('can stand in a text, outside of any paragraph, and only if there is one', async () => {
+    const { html } = renderDoc('A\n\n![Noospress "x"](/img/demo/noospress-en.webp)\n\n![no](/img/demo/constructor-en.webp)');
+    expect(html).toMatch(/<p>A<\/p>\s*<figure class="demo"/); expect(html).toContain('alt="Noospress &quot;x&quot; in use"'); expect(html.match(/<figure/g)).toHaveLength(1);
+  });
+});
