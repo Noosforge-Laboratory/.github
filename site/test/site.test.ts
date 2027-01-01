@@ -428,6 +428,20 @@ describe('moving pictures of the projects', () => {
     expect(list).toContain('Ra mắt dự án'); expect(list).toContain('src="/img/demo/noosync-vi-still.webp"');
     expect((await page('/en/posts?kind=product')).status).toBe(200);
   });
+  it('shows a picture with its caption, which opens large, and never markup from a caption', () => {
+    const src = 'A\n\n![The list](/img/x.webp "What <b>it</b> shows")\n\n![plain](/img/y.webp)\n\n![bad](javascript:alert(1) "x")';
+    for (const html of [renderMarkdown(src), renderDoc(src).html]) {
+      expect(html).toMatch(/<p>A<\/p>\s*<figure class="shot"><a class="zoom" href="\/img\/x\.webp"><img src="\/img\/x\.webp" alt="The list"/);
+      expect(html).toContain('<figcaption>What &lt;b&gt;it&lt;/b&gt; shows</figcaption></figure>');
+      expect(html).toContain('<p><img src="/img/y.webp" alt="plain"'); expect(html).not.toContain('javascript:');
+    }
+  });
+  it('shows a picture of the site in the language of the page', async () => {
+    await env.DB.prepare(`UPDATE projects SET image='/img/projects/a-vi.webp', gallery='["/img/projects/b-vi.webp","/img/c-vi.webp"]' WHERE id='noosync'`).run();
+    const en = await (await page('/en/projects/noosync')).text(), vi = await (await page('/vi/projects/noosync')).text();
+    expect(en).toContain('/img/projects/a-en.webp'); expect(en).toContain('/img/projects/b-en.webp'); expect(en).not.toContain('b-vi.webp'); expect(en).toContain('/img/c-vi.webp');
+    expect(vi).toContain('/img/projects/b-vi.webp');
+  });
   it('can stand in a text, outside of any paragraph, and only if there is one', async () => {
     const { html } = renderDoc('A\n\n![Noospress "x"](/img/demo/noospress-en.webp)\n\n![no](/img/demo/constructor-en.webp)');
     expect(html).toMatch(/<p>A<\/p>\s*<figure class="demo"/); expect(html).toContain('alt="Noospress &quot;x&quot; in use"'); expect(html.match(/<figure/g)).toHaveLength(1);
