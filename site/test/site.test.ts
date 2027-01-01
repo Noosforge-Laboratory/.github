@@ -396,6 +396,13 @@ describe('READMEs as posts', () => {
     asked = github(now); expect(await syncReadmes(env)).toEqual({ saved: ['tool'], removed: [] }); expect(asked.some((p) => p.includes('other'))).toBe(false);
     expect(await (await page('/en/posts/readme/tool')).text()).toContain('Three');
   });
+  it('lists a repository under projects until it has a project page, which then links to the README', async () => {
+    github({ repos: [repo('noosync'), repo('tool')], files: { 'noosync:README.md': '# NooSync\n\nOne', 'tool:README.md': '# Tool\n\nTwo' } }); await syncReadmes(env);
+    const list = await (await page('/vi/projects')).text();
+    expect(list).toContain('href="/vi/posts/readme/tool"'); expect(list).not.toContain('/posts/readme/noosync'); expect(list).toContain('href="/vi/projects/noosync"');
+    expect(await (await page('/en/projects/noosync')).text()).toContain('href="/en/posts/readme/noosync"');
+    expect(await (await page('/en/posts/readme/noosync')).text()).toContain('href="/en/projects/noosync"');
+  });
   it('takes a repository down that became private or lost its README', async () => {
     const f: Fake = { repos: [repo('tool'), repo('other')], files: { 'tool:README.md': '# Tool\n\nOne', 'other:README.md': '# Other\n\nTwo' } };
     github(f); await syncReadmes(env);
