@@ -191,10 +191,12 @@ async function Page(c: Context<E>, { l, path, title, desc, image, article, s: gi
     </body></html></>);
 }
 
+/** Pictures of this site whose name ends in -vi or -en exist in both languages: show the one of the page. */
+const inLang = (src: string, l: Lang) => src.replace(/^(\/img\/(?:projects|posts)\/[a-z0-9-]+)-(?:vi|en)\.webp$/, `$1-${l}.webp`);
 const ProjectItem = ({ p, l, lead }: { p: Project; l: Lang; lead?: boolean }) => {
   const href = `/${l}/projects/${p.id}`;
   return <article class={lead ? 'project lead reveal' : 'project reveal'}>
-    {p.image && <span class="shot"><img src={p.image} alt={`${T[l].shot} ${p.name}`} loading={lead ? 'eager' : 'lazy'} width="1280" height="800" /></span>}
+    {p.image && <span class="shot"><img src={inLang(p.image, l)} alt={`${T[l].shot} ${p.name}`} loading={lead ? 'eager' : 'lazy'} width="1280" height="800" /></span>}
     <div>{U[l].statusL[p.status] && <span class={`state ${p.status}`}>{U[l].statusL[p.status]}</span>}<h3><a href={href}>{p.name}</a></h3><p>{pick(p, 'summary', l)}</p>{p.stack && <ul class="chips">{p.stack.split(',').slice(0, 4).map((x) => <li>{x.trim()}</li>)}</ul>}
       <p class="links">{p.repo ? <a href={p.repo}>{T[l].source}</a> : <span>{T[l].priv}</span>}{p.site && <a href={p.site}>{T[l].visit}</a>}</p></div>
   </article>;
@@ -203,7 +205,10 @@ type Listed = Omit<Post, 'kind'> & { kind: Post['kind'] | 'readme'; len_vi: numb
 const tagsOf = (p: Pick<Post, 'tags'>): string[] => { try { const v: unknown = JSON.parse(p.tags); return Array.isArray(v) ? v.map(String) : []; } catch { return []; } };
 const minutes = (p: Listed, l: Lang) => Math.max(1, Math.round((p[`len_${l}`] || p[`len_${other(l)}`]) / 1000));
 /** The picture of a post: its own, or the first one of the project it is about. */
-const coverOf = (p: Pick<Listed, 'cover' | 'kind' | 'project_id'>, l: Lang) => p.cover || (p.kind === 'product' && hasDemo(p.project_id) ? demoStill(p.project_id, l) : '');
+const coverOf = (p: Pick<Listed, 'id' | 'cover' | 'kind' | 'project_id'>, l: Lang) => {
+  const of = p.kind === 'product' ? p.project_id : p.kind === 'readme' ? p.id : '';
+  return inLang(p.cover, l) || (hasDemo(of) ? demoStill(of, l) : '');
+};
 const PostRow = ({ p, l }: { p: Listed; l: Lang }) => <li class="reveal">{coverOf(p, l) && <span class="shot"><img src={coverOf(p, l)} alt="" loading="lazy" width="1200" height="600" /></span>}<time datetime={p.published_at!}>{p.kind !== 'article' && <b>{K[l].kind[p.kind]} · </b>}{date(p.published_at!, l)} · {minutes(p, l)} {U[l].min}</time><h3><a href={`/${l}/posts/${p.slug}`}>{pick(p, 'title', l)}</a></h3><p>{pick(p, 'excerpt', l)}</p></li>;
 const initials = (n: string) => { const w = n.trim().split(/\s+/); return ((w[0]?.[0] ?? '') + (w.length > 1 ? w[w.length - 1]![0] : '')).toUpperCase(); };
 /** The GitHub account: the synced login, or the one typed by hand. */
@@ -222,7 +227,7 @@ const PROJECT_OF = "COALESCE((SELECT x.id FROM projects x WHERE x.visible=1 AND 
 const posts = async (c: Context<E>, n: number): Promise<Listed[]> => {
   const [a, b] = await c.env.DB.batch<Listed>([
     c.env.DB.prepare(`SELECT ${LIST} FROM posts p WHERE ${PUBLISHED} ORDER BY p.published_at DESC LIMIT ?`).bind(n),
-    c.env.DB.prepare(`SELECT r.repo AS id, 'readme/' || r.repo AS slug, r.title_vi, r.title_en, r.excerpt_vi, r.excerpt_en, '' AS cover, '[]' AS tags, r.updated_at AS published_at, r.updated_at, 'readme' AS kind, ${PROJECT_OF}, 0 AS pinned, r.len_vi, r.len_en FROM readmes r ORDER BY r.updated_at DESC LIMIT ?`).bind(c.env.GITHUB_ORG, n),
+    c.env.DB.prepare(`SELECT r.repo AS id, 'readme/' || r.repo AS slug, r.title_vi, r.title_en, r.excerpt_vi, r.excerpt_en, COALESCE((SELECT x.image FROM projects x WHERE x.visible=1 AND x.id=r.repo), '') AS cover, '[]' AS tags, r.updated_at AS published_at, r.updated_at, 'readme' AS kind, ${PROJECT_OF}, 0 AS pinned, r.len_vi, r.len_en FROM readmes r ORDER BY r.updated_at DESC LIMIT ?`).bind(c.env.GITHUB_ORG, n),
   ]);
   return [...a!.results, ...b!.results].sort((x, y) => (x.published_at! < y.published_at! ? 1 : -1)).slice(0, n);
 };
@@ -327,8 +332,8 @@ site.get('/projects/:id', async (c) => {
     db.prepare("SELECT repo FROM readmes WHERE lower('https://github.com/' || ? || '/' || repo)=lower(?)").bind(c.env.GITHUB_ORG, p.repo).first<{ repo: string }>(),
   ]);
   const embed = p.video ? videoEmbed(p.video) : null, body = pick(p, 'body', l), proc = pick(p, 'process', l);
-  const stack = p.stack.split(',').map((x) => x.trim()).filter(Boolean), demo = hasDemo(p.id), shots = [...new Set([...((embed || demo) && p.image ? [p.image] : []), ...shotsOf(p)])];
-  return Page(c, { l, path: `/projects/${p.id}`, title: p.name, desc: pick(p, 'summary', l), image: p.image || undefined, children: <>
+  const stack = p.stack.split(',').map((x) => x.trim()).filter(Boolean), demo = hasDemo(p.id), shots = [...new Set([...((embed || demo) && p.image ? [p.image] : []), ...shotsOf(p)].map((x) => inLang(x, l)))];
+  return Page(c, { l, path: `/projects/${p.id}`, title: p.name, desc: pick(p, 'summary', l), image: inLang(p.image, l) || undefined, children: <>
     <Head h={p.name} p={pick(p, 'summary', l)} at={`projects/${p.id}`} />
     <section class="wrap project-detail">
       <p class="actions"><a class="back" href={`/${l}/projects`}>{t.allProjects}</a>{readme && <a class="button ghost" href={`/${l}/posts/readme/${readme.repo}`}>{K[l].readmeOf}</a>}{p.repo && <a class="button ghost" href={p.repo}>{t.source}</a>}{p.site && <a class="button" href={p.site}>{t.visit}</a>}</p>
@@ -338,7 +343,7 @@ site.get('/projects/:id', async (c) => {
       </dl>}
       {embed
         ? <div class="embed reveal"><iframe src={embed} title={`${t.demo} — ${p.name}`} loading="lazy" allow="fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
-        : demo ? raw(demoFigure(p.id, l, p.name)) : p.image && <a class="cover zoom reveal" href={p.image}><img src={p.image} alt={`${t.shot} ${p.name}`} width="1280" height="800" /></a>}
+        : demo ? raw(demoFigure(p.id, l, p.name)) : p.image && <a class="cover zoom reveal" href={inLang(p.image, l)}><img src={inLang(p.image, l)} alt={`${t.shot} ${p.name}`} width="1280" height="800" /></a>}
       {body && <section class="part reveal"><h2>{t.overview}</h2><div class="prose" lang={l}>{raw(renderMarkdown(body))}</div></section>}
       {shots.length > 0 && <section class="part reveal"><h2>{u.gallery}</h2><ul class="gallery">{shots.map((src, i) => <li><a class="zoom" href={src}><img src={src} alt={`${t.shot} ${p.name} ${i + 1}`} loading="lazy" /></a></li>)}</ul></section>}
       {proc && <section class="part reveal"><h2>{u.process}</h2><div class="prose" lang={l}>{raw(renderMarkdown(proc))}</div></section>}
@@ -404,7 +409,7 @@ site.get('/posts/:slug', async (c) => {
   return Page(c, { l, path: `/posts/${p.slug}`, title: pick(p, 'title', l), desc: pick(p, 'excerpt', l), image: coverOf(p, l), article: true, children: <article class="wrap doc">
     <header class="doc-head"><p class="eyebrow">{[k.kind[p.kind] ?? k.kind.article, ...tags].join(' / ')}</p><h1>{pick(p, 'title', l)}</h1>{pick(p, 'excerpt', l) && <p class="lede">{pick(p, 'excerpt', l)}</p>}
       <p class="meta"><span>{t.by} {name}</span><time datetime={p.published_at!}>{date(p.published_at!, l)}</time><span>{Math.max(1, Math.round(src.length / 1000))} {u.min}</span>{changed && <span>{u.updated} <time datetime={p.updated_at}>{date(p.updated_at, l)}</time></span>}</p></header>
-    {p.kind === 'product' && hasDemo(p.project_id) ? raw(demoFigure(p.project_id, l, proj?.name ?? pick(p, 'title', l))) : p.cover && <img class="cover" src={p.cover} alt="" />}{!own && <p class="note">{t.only}</p>}
+    {p.kind === 'product' && hasDemo(p.project_id) ? raw(demoFigure(p.project_id, l, proj?.name ?? pick(p, 'title', l))) : p.cover && <img class="cover" src={inLang(p.cover, l)} alt="" />}{!own && <p class="note">{t.only}</p>}
     <Doc toc={toc} html={html} l={l} hl={own ? l : other(l)} />
     {(who || proj) && <aside class="byline">
       {who && <a class="person" href={`/${l}/members#${anchor(who)}`}><Face m={who} size={72} /><span><small>{k.author}</small><b>{name}</b>{pick(who, 'role', l) && <em>{pick(who, 'role', l)}</em>}</span></a>}

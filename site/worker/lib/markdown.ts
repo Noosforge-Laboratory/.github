@@ -50,20 +50,23 @@ const md = new Marked({
       const u = foreign ? foreign.link(href) : safeUrl(href), t = this.parser.parseInline(tokens);
       return u ? `<a href="${esc(u)}"${title ? ` title="${esc(title)}"` : ''}${/^https?:/.test(u) ? ' rel="noopener nofollow"' : ''}>${t}</a>` : t;
     },
-    image({ href, text }) {
+    image({ href, title, text }) {
       if (foreign) return foreign.image(href, text);
       const demo = /^\/img\/demo\/([a-z-]+)-(vi|en)\.webp$/.exec(href);
       if (demo && hasDemo(demo[1]!)) return demoFigure(demo[1]!, demo[2] as 'vi' | 'en', text, true);
       const u = safeUrl(href, true);
+      // ![What it shows](/img/x.webp "A caption") is a picture with its caption, which opens large.
+      if (u && title) return `<figure class="shot"><a class="zoom" href="${esc(u)}"><img src="${esc(u)}" alt="${esc(text)}" loading="lazy"></a><figcaption>${esc(title)}</figcaption></figure>`;
       return u ? `<img src="${esc(u)}" alt="${esc(text)}" loading="lazy">` : esc(text);
     },
   },
 });
-export const renderMarkdown = (src: string): string => md.parse(src, { async: false }) as string;
+// A picture with a caption and a moving picture are figures of their own, not parts of a paragraph.
+const parse = (src: string): string => (md.parse(src, { async: false }) as string).replace(/<p>(<figure class="(?:demo|shot)"[\s\S]*?<\/figure>)<\/p>/g, '$1');
+export const renderMarkdown = (src: string): string => parse(src);
 /** For long pages: the same HTML with ids on section headings, and the list of those headings. */
 export function renderDoc(src: string, from: Foreign | null = null): { html: string; toc: TocItem[] } {
   const list: TocItem[] = [];
   toc = list; foreign = from;
-  // A moving picture is a figure of its own, not a part of a paragraph.
-  try { return { html: (md.parse(src, { async: false }) as string).replace(/<p>(<figure class="demo"[\s\S]*?<\/figure>)<\/p>/g, '$1'), toc: list }; } finally { toc = null; foreign = null; }
+  try { return { html: parse(src), toc: list }; } finally { toc = null; foreign = null; }
 }

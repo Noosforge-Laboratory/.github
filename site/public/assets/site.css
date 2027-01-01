@@ -426,3 +426,5 @@ dialog.menu[open] { display: flex; flex-direction: column; } dialog.menu::backdr
 .demo button { position: absolute; right: 0; bottom: 0; min-height: 2rem; padding: 0 .85rem; border: 1px solid var(--line-2); border-radius: .5rem; background: transparent; color: var(--ink); font: 500 .78rem/1 var(--mono); cursor: pointer; }
 .demo button:hover { background: var(--bg-2); }
 .doc > .demo { margin: 2rem 0 0; } .prose .demo { margin: 1.25rem 0 1.5rem; } .prose .demo img { margin: 0; }
+.prose figure.shot { margin: 1.5rem 0 1.8rem; } .prose figure.shot a { display: block; border-radius: .9rem; overflow: hidden; border: 1px solid var(--line-2); background: var(--bg-2); } .prose figure.shot img { margin: 0; border: 0; border-radius: 0; aspect-ratio: auto 16 / 10; }
+.prose figure.shot figcaption { margin-top: .7rem; font-size: .88rem; line-height: 1.5; color: var(--soft); }
