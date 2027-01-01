@@ -6,6 +6,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { POLICIES, UPDATED, type PolicyId } from './content/policies';
 import { formToken, PER_DAY, PER_SENDER_HOUR, salt, senderOf, tokenOk } from './lib/contact';
 import { renderDoc, renderMarkdown, safeUrl, type TocItem } from './lib/markdown';
+import { demoFigure, demoStill, hasDemo } from './lib/demos';
 import { readmePage, serveReadmeFile } from './lib/readme';
 import { serveMedia, videoEmbed } from './lib/media';
 import { POST_KINDS, type Env, type Member, type Post, type Project, type Readme } from './lib/types';
@@ -108,7 +109,7 @@ const U = {
 const K = {
   vi: {
     kind: { article: 'Bài viết', announcement: 'Thông báo', product: 'Sản phẩm mới', solution: 'Giải pháp', member: 'Thành viên', readme: 'README' } as Record<string, string>,
-    readmes: 'Từ các dự án', readmesP: 'README của từng dự án trên GitHub. Sửa ở đó thì ở đây tự đổi theo.', onGithub: 'Xem trên GitHub', readmeOf: 'Đọc README', more: 'Các dự án khác', moreP: 'Mở một dự án để đọc README của nó.',
+    launches: 'Ra mắt dự án', launchesP: 'Mỗi dự án làm được gì, xem nó chạy, và cách dùng thử.', readmes: 'Từ các dự án', readmesP: 'README của từng dự án trên GitHub. Sửa ở đó thì ở đây tự đổi theo.', onGithub: 'Xem trên GitHub', readmeOf: 'Đọc README', more: 'Các dự án khác', moreP: 'Mở một dự án để đọc README của nó.',
     tabs: { '': 'Tất cả', article: 'Bài viết', announcement: 'Thông báo', product: 'Sản phẩm', solution: 'Giải pháp', member: 'Thành viên', readme: 'Dự án' } as Record<string, string>,
     menu: 'Menu', close: 'Đóng menu', home: 'Trang chủ',
     news: 'Tin mới', newsH: 'Điều vừa diễn ra ở Noosforge', allNews: 'Tất cả tin', flash: 'Mới', none: 'Chưa có bài nào thuộc loại này.', filter: 'Lọc bài viết',
@@ -117,7 +118,7 @@ const K = {
   },
   en: {
     kind: { article: 'Article', announcement: 'Announcement', product: 'New product', solution: 'Solution', member: 'Member news', readme: 'README' } as Record<string, string>,
-    readmes: 'From the projects', readmesP: 'The README of each project on GitHub. A change there shows up here by itself.', onGithub: 'View on GitHub', readmeOf: 'Read the README', more: 'More projects', moreP: 'Open one to read its README.',
+    launches: 'Project launches', launchesP: 'What each project does, how it looks in use, and how to try it.', readmes: 'From the projects', readmesP: 'The README of each project on GitHub. A change there shows up here by itself.', onGithub: 'View on GitHub', readmeOf: 'Read the README', more: 'More projects', moreP: 'Open one to read its README.',
     tabs: { '': 'All', article: 'Articles', announcement: 'Announcements', product: 'Products', solution: 'Solutions', member: 'Members', readme: 'Projects' } as Record<string, string>,
     menu: 'Menu', close: 'Close menu', home: 'Home',
     news: 'News', newsH: 'What is happening at Noosforge', allNews: 'All news', flash: 'New', none: 'Nothing of this kind has been published yet.', filter: 'Filter posts',
@@ -201,7 +202,9 @@ const ProjectItem = ({ p, l, lead }: { p: Project; l: Lang; lead?: boolean }) =>
 type Listed = Omit<Post, 'kind'> & { kind: Post['kind'] | 'readme'; len_vi: number; len_en: number };
 const tagsOf = (p: Pick<Post, 'tags'>): string[] => { try { const v: unknown = JSON.parse(p.tags); return Array.isArray(v) ? v.map(String) : []; } catch { return []; } };
 const minutes = (p: Listed, l: Lang) => Math.max(1, Math.round((p[`len_${l}`] || p[`len_${other(l)}`]) / 1000));
-const PostRow = ({ p, l }: { p: Listed; l: Lang }) => <li class="reveal">{p.cover && <span class="shot"><img src={p.cover} alt="" loading="lazy" width="1200" height="600" /></span>}<time datetime={p.published_at!}>{p.kind !== 'article' && <b>{K[l].kind[p.kind]} · </b>}{date(p.published_at!, l)} · {minutes(p, l)} {U[l].min}</time><h3><a href={`/${l}/posts/${p.slug}`}>{pick(p, 'title', l)}</a></h3><p>{pick(p, 'excerpt', l)}</p></li>;
+/** The picture of a post: its own, or the first one of the project it is about. */
+const coverOf = (p: Pick<Listed, 'cover' | 'kind' | 'project_id'>, l: Lang) => p.cover || (p.kind === 'product' && hasDemo(p.project_id) ? demoStill(p.project_id, l) : '');
+const PostRow = ({ p, l }: { p: Listed; l: Lang }) => <li class="reveal">{coverOf(p, l) && <span class="shot"><img src={coverOf(p, l)} alt="" loading="lazy" width="1200" height="600" /></span>}<time datetime={p.published_at!}>{p.kind !== 'article' && <b>{K[l].kind[p.kind]} · </b>}{date(p.published_at!, l)} · {minutes(p, l)} {U[l].min}</time><h3><a href={`/${l}/posts/${p.slug}`}>{pick(p, 'title', l)}</a></h3><p>{pick(p, 'excerpt', l)}</p></li>;
 const initials = (n: string) => { const w = n.trim().split(/\s+/); return ((w[0]?.[0] ?? '') + (w.length > 1 ? w[w.length - 1]![0] : '')).toUpperCase(); };
 /** The GitHub account: the synced login, or the one typed by hand. */
 const gh = (m: Member) => m.login || m.github;
@@ -324,7 +327,7 @@ site.get('/projects/:id', async (c) => {
     db.prepare("SELECT repo FROM readmes WHERE lower('https://github.com/' || ? || '/' || repo)=lower(?)").bind(c.env.GITHUB_ORG, p.repo).first<{ repo: string }>(),
   ]);
   const embed = p.video ? videoEmbed(p.video) : null, body = pick(p, 'body', l), proc = pick(p, 'process', l);
-  const stack = p.stack.split(',').map((x) => x.trim()).filter(Boolean), shots = [...(embed && p.image ? [p.image] : []), ...shotsOf(p)];
+  const stack = p.stack.split(',').map((x) => x.trim()).filter(Boolean), demo = hasDemo(p.id), shots = [...new Set([...((embed || demo) && p.image ? [p.image] : []), ...shotsOf(p)])];
   return Page(c, { l, path: `/projects/${p.id}`, title: p.name, desc: pick(p, 'summary', l), image: p.image || undefined, children: <>
     <Head h={p.name} p={pick(p, 'summary', l)} at={`projects/${p.id}`} />
     <section class="wrap project-detail">
@@ -335,7 +338,7 @@ site.get('/projects/:id', async (c) => {
       </dl>}
       {embed
         ? <div class="embed reveal"><iframe src={embed} title={`${t.demo} — ${p.name}`} loading="lazy" allow="fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>
-        : p.image && <a class="cover zoom reveal" href={p.image}><img src={p.image} alt={`${t.shot} ${p.name}`} width="1280" height="800" /></a>}
+        : demo ? raw(demoFigure(p.id, l, p.name)) : p.image && <a class="cover zoom reveal" href={p.image}><img src={p.image} alt={`${t.shot} ${p.name}`} width="1280" height="800" /></a>}
       {body && <section class="part reveal"><h2>{t.overview}</h2><div class="prose" lang={l}>{raw(renderMarkdown(body))}</div></section>}
       {shots.length > 0 && <section class="part reveal"><h2>{u.gallery}</h2><ul class="gallery">{shots.map((src, i) => <li><a class="zoom" href={src}><img src={src} alt={`${t.shot} ${p.name} ${i + 1}`} loading="lazy" /></a></li>)}</ul></section>}
       {proc && <section class="part reveal"><h2>{u.process}</h2><div class="prose" lang={l}>{raw(renderMarkdown(proc))}</div></section>}
@@ -348,7 +351,7 @@ const Kind = ({ p, l }: { p: Pick<Listed, 'kind'>; l: Lang }) => (p.kind && p.ki
 const NewsRow = ({ p, l }: { p: Listed; l: Lang }) => <li class="reveal"><span class="when"><Kind p={p} l={l} /><time datetime={p.published_at!}>{date(p.published_at!, l)}</time></span><div><h3><a href={`/${l}/posts/${p.slug}`}>{pick(p, 'title', l)}</a></h3><p>{pick(p, 'excerpt', l)}</p></div><span class="go" aria-hidden="true">→</span></li>;
 site.get('/posts', async (c) => {
   const l = lang(c), t = T[l], u = U[l], k = K[l], po = await posts(c, 200), q = c.req.query('kind') ?? '', ALL = [...POST_KINDS, 'readme'] as const, want = (ALL as readonly string[]).includes(q) ? q : '';
-  const articles = po.filter((p) => p.kind === 'article'), news = po.filter((p) => p.kind !== 'article' && p.kind !== 'readme'), readmes = po.filter((p) => p.kind === 'readme'), shown = want ? po.filter((p) => p.kind === want) : po;
+  const articles = po.filter((p) => p.kind === 'article'), news = po.filter((p) => !['article', 'readme', 'product'].includes(p.kind)), products = po.filter((p) => p.kind === 'product'), readmes = po.filter((p) => p.kind === 'readme'), shown = want ? po.filter((p) => p.kind === want) : po;
   // The handbook reads oldest first, like chapters; notes stay newest first.
   const book = articles.filter((p) => tagsOf(p).includes('security')).reverse(), notes = articles.filter((p) => !tagsOf(p).includes('security'));
   const kinds = ['', ...ALL.filter((x) => po.some((p) => p.kind === x))];
@@ -356,7 +359,9 @@ site.get('/posts', async (c) => {
     {kinds.length > 2 && <nav class="wrap filters" aria-label={k.filter}>{kinds.map((x) => <a href={`/${l}/posts${x ? `?kind=${x}` : ''}`} aria-current={x === want ? 'page' : undefined}>{k.tabs[x]}<small>{String(x ? po.filter((p) => p.kind === x).length : po.length).padStart(2, '0')}</small></a>)}</nav>}
     {!shown.length && <section class="wrap"><p class="empty">{po.length ? k.none : t.noPosts}</p></section>}
     {!want && news.length > 0 && <section class="wrap"><div class="section-head"><div><p class="eyebrow">{String(news.length).padStart(2, '0')} · news.index</p><h2>{k.news}</h2><p class="sub">{k.newsH}</p></div></div><ol class="news">{news.slice(0, 6).map((p) => <NewsRow p={p} l={l} />)}</ol></section>}
-    {want && want !== 'article' && want !== 'readme' && shown.length > 0 && <section class="wrap"><ol class="news">{shown.map((p) => <NewsRow p={p} l={l} />)}</ol></section>}
+    {(!want || want === 'product') && products.length > 0 && <section class="wrap"><div class="section-head"><div><p class="eyebrow">{String(products.length).padStart(2, '0')} · launch.index</p><h2>{k.launches}</h2><p class="sub">{k.launchesP}</p></div></div>
+      <ol class="posts">{products.map((p) => <PostRow p={p} l={l} />)}</ol></section>}
+    {want && !['article', 'readme', 'product'].includes(want) && shown.length > 0 && <section class="wrap"><ol class="news">{shown.map((p) => <NewsRow p={p} l={l} />)}</ol></section>}
     {(!want || want === 'article') && book.length > 0 && <section class="wrap"><div class="section-head"><div><p class="eyebrow">{String(book.length).padStart(2, '0')} · handbook.index</p><h2>{u.handbook}</h2><p class="sub">{u.handbookP}</p></div></div>
       <ol class="chapters">{book.map((p, i) => <li class="reveal"><span class="n" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span><div><h3><a href={`/${l}/posts/${p.slug}`}>{pick(p, 'title', l)}</a></h3><p>{pick(p, 'excerpt', l)}</p></div><span class="t">{minutes(p, l)} {u.min}</span></li>)}</ol></section>}
     {(!want || want === 'article') && notes.length > 0 && <section class="wrap"><div class="section-head"><div><p class="eyebrow">{String(notes.length).padStart(2, '0')} · notes.index</p><h2>{u.notes}</h2><p class="sub">{u.notesP}</p></div></div>
@@ -377,6 +382,7 @@ site.get('/posts/readme/:repo', async (c) => {
       <p class="meta"><span>{u.updated} <time datetime={p.updated_at}>{date(p.updated_at, l)}</time></span><span>{Math.max(1, Math.round(p[`len_${hl}`] / 1000))} {u.min}</span></p>
       <p class="actions"><a class="button" href={`https://github.com/${org}/${p.repo}`}>{k.onGithub}</a>{p.site && <a class="button ghost" href={p.site}>{t.visit}</a>}</p></header>
     {!own && <p class="note">{t.only}</p>}
+    {hasDemo(p.repo) && raw(demoFigure(p.repo, l, pick(p, 'title', l)))}
     <Doc toc={toc} html={html} l={l} hl={hl} />
     {proj && <aside class="byline"><a class="person" href={`/${l}/projects/${proj.id}`}><span class="face" aria-hidden="true">{initials(proj.name)}</span><span><small>{k.aboutProject}</small><b>{proj.name}</b></span></a></aside>}
     {(older || newer) && <nav class="pager" aria-label={`${u.prev} / ${u.next}`}>{older ? <a rel="prev" href={`/${l}/posts/${older.slug}`}><small>{u.prev}</small>{pick(older, 'title', l)}</a> : <span></span>}{newer && <a rel="next" href={`/${l}/posts/${newer.slug}`}><small>{u.next}</small>{pick(newer, 'title', l)}</a>}</nav>}
@@ -395,10 +401,10 @@ site.get('/posts/:slug', async (c) => {
   const same = all.filter((x) => x.kind === p.kind), i = same.findIndex((x) => x.slug === p.slug), newer = i > 0 ? same[i - 1] : undefined, older = i >= 0 ? same[i + 1] : undefined;
   const near = all.filter((x) => x.slug !== p.slug).map((x) => [x, tagsOf(x).filter((g) => tags.includes(g)).length + (p.project_id && x.project_id === p.project_id ? 2 : 0)] as const).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3);
   const changed = p.updated_at.slice(0, 10) > p.published_at!.slice(0, 10), name = who?.name || p.author;
-  return Page(c, { l, path: `/posts/${p.slug}`, title: pick(p, 'title', l), desc: pick(p, 'excerpt', l), image: p.cover, article: true, children: <article class="wrap doc">
+  return Page(c, { l, path: `/posts/${p.slug}`, title: pick(p, 'title', l), desc: pick(p, 'excerpt', l), image: coverOf(p, l), article: true, children: <article class="wrap doc">
     <header class="doc-head"><p class="eyebrow">{[k.kind[p.kind] ?? k.kind.article, ...tags].join(' / ')}</p><h1>{pick(p, 'title', l)}</h1>{pick(p, 'excerpt', l) && <p class="lede">{pick(p, 'excerpt', l)}</p>}
       <p class="meta"><span>{t.by} {name}</span><time datetime={p.published_at!}>{date(p.published_at!, l)}</time><span>{Math.max(1, Math.round(src.length / 1000))} {u.min}</span>{changed && <span>{u.updated} <time datetime={p.updated_at}>{date(p.updated_at, l)}</time></span>}</p></header>
-    {p.cover && <img class="cover" src={p.cover} alt="" />}{!own && <p class="note">{t.only}</p>}
+    {p.kind === 'product' && hasDemo(p.project_id) ? raw(demoFigure(p.project_id, l, proj?.name ?? pick(p, 'title', l))) : p.cover && <img class="cover" src={p.cover} alt="" />}{!own && <p class="note">{t.only}</p>}
     <Doc toc={toc} html={html} l={l} hl={own ? l : other(l)} />
     {(who || proj) && <aside class="byline">
       {who && <a class="person" href={`/${l}/members#${anchor(who)}`}><Face m={who} size={72} /><span><small>{k.author}</small><b>{name}</b>{pick(who, 'role', l) && <em>{pick(who, 'role', l)}</em>}</span></a>}

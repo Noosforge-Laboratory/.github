@@ -208,6 +208,13 @@
       document.addEventListener('touchstart', (e) => { lx = ly = -1; touch(e); }, { passive: true }); document.addEventListener('touchmove', touch, { passive: true });
     }
 
+    // Moving pictures of the projects can be stopped.
+    document.querySelectorAll('figure.demo').forEach((f) => {
+      const img = f.querySelector('img'), src = f.querySelector('source'), b = document.createElement('button'); let on = !reduce;
+      const show = () => { b.textContent = on ? (vi ? 'Dừng' : 'Pause') : (vi ? 'Chạy' : 'Play'); };
+      b.type = 'button'; b.addEventListener('click', () => { on = !on; src?.remove(); img.src = on ? f.dataset.moving : f.dataset.still; show(); }); show(); f.append(b);
+    });
+
     // Long pages: a reading-progress line and a way back to the top.
     if (document.querySelector('.doc')) { const bar = document.createElement('div'); bar.className = 'progress'; bar.setAttribute('aria-hidden', 'true'); document.body.append(bar); }
     const up = document.createElement('button'); up.type = 'button'; up.className = 'totop'; up.textContent = '↑'; up.setAttribute('aria-label', vi ? 'Lên đầu trang' : 'Back to top');
